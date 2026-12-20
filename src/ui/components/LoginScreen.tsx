@@ -80,7 +80,7 @@ export function LoginScreen({
               className="ltr"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="owner@mojital.test"
+              placeholder="name@example.com"
               required
               autoComplete="email"
             />
@@ -90,12 +90,11 @@ export function LoginScreen({
             <label htmlFor="login-password" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Lock size={14} /> كلمة المرور
             </label>
-            <div style={{ position: 'relative' }}>
+            <div className="password-input-wrap">
               <input
                 id="login-password"
                 type={showPwd ? 'text' : 'password'}
-                className="ltr"
-                style={{ width: '100%', paddingInlineEnd: 40 }}
+                className="password-input"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
@@ -104,21 +103,13 @@ export function LoginScreen({
               />
               <button
                 type="button"
+                className="password-toggle-btn"
                 aria-label={showPwd ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                aria-pressed={showPwd}
+                title={showPwd ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 onClick={() => setShowPwd((v) => !v)}
-                style={{
-                  position: 'absolute',
-                  insetInlineEnd: 8,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'transparent',
-                  border: 0,
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  padding: 4,
-                }}
               >
-                {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
           </div>

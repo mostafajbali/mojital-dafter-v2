@@ -964,6 +964,55 @@ tr:last-child td {
   resize: vertical;
 }
 
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  direction: ltr;
+}
+
+.password-input-wrap .password-input {
+  width: 100%;
+  direction: ltr;
+  text-align: left;
+  padding: 10px 44px 10px 12px;
+}
+
+.password-input::-ms-reveal,
+.password-input::-ms-clear {
+  display: none;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  z-index: 2;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--gold-light);
+  background: rgba(224, 168, 46, 0.14);
+}
+
+html[data-theme='ledger-light'] .password-toggle-btn:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.08);
+}
+
 .alert-box {
   padding: 11px 14px;
   border-radius: var(--radius-sm);
