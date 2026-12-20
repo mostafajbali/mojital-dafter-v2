@@ -4,6 +4,7 @@ import type {
   Expense,
   FinancialSummary,
   Payment,
+  PaymentMethod,
   PaymentStatus,
   Purchase,
   Sale,
@@ -221,12 +222,49 @@ export function calculateFinancialSummary(input: FinancialInput): FinancialSumma
 }
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  cash: 'نقداً',
-  e_wallet: 'محفظة إلكترونية',
   bank_transfer: 'تحويل بنكي',
+  e_wallet: 'محفظة إلكترونية',
   binance_usdt: 'Binance / USDT',
   other: 'طريقة أخرى',
 };
+
+export function normalizePaymentMethod(method: string): Exclude<PaymentMethod, 'cash'> {
+  if (method === 'cash') return 'bank_transfer';
+  if (method === 'e_wallet' || method === 'bank_transfer' || method === 'binance_usdt' || method === 'other') {
+    return method;
+  }
+  return 'bank_transfer';
+}
+
+export function getPaymentMethodLabel(method: string): string {
+  const normalized = normalizePaymentMethod(method);
+  return PAYMENT_METHOD_LABELS[normalized] ?? normalized;
+}
+
+export function calculateWalletBalances(
+  payments: Payment[],
+  expenses: Expense[]
+): Record<Exclude<PaymentMethod, 'cash'>, CurrencyMap> {
+  const wallets: Record<Exclude<PaymentMethod, 'cash'>, CurrencyMap> = {
+    bank_transfer: emptyCurrencyMap(),
+    e_wallet: emptyCurrencyMap(),
+    binance_usdt: emptyCurrencyMap(),
+    other: emptyCurrencyMap(),
+  };
+
+  for (const p of payments) {
+    const bucket = normalizePaymentMethod(p.payment_method);
+    const delta = p.direction === 'incoming' ? p.amount : -p.amount;
+    wallets[bucket][p.currency] = roundMoney(wallets[bucket][p.currency] + delta);
+  }
+
+  for (const e of expenses) {
+    const bucket = normalizePaymentMethod(e.payment_method);
+    wallets[bucket][e.currency] = roundMoney(wallets[bucket][e.currency] - e.amount);
+  }
+
+  return wallets;
+}
 
 export const ENTITY_TYPE_LABELS: Record<string, string> = {
   supplier: 'مورد',

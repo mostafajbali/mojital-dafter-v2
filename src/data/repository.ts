@@ -601,7 +601,7 @@ export class DafterRepository {
         fx_rate_to_ils: draft.fx_rate_to_ils,
         purchase_date: draft.purchase_date,
         initial_paid: input.paid_to_supplier ?? draft.purchase_cost,
-        payment_method: input.payment_method ?? 'cash',
+        payment_method: input.payment_method ?? 'bank_transfer',
       });
     }
 
@@ -699,7 +699,7 @@ export class DafterRepository {
         amount: input.initial_paid,
         currency: purchase.currency,
         fx_rate_to_ils: purchase.fx_rate_to_ils,
-        payment_method: input.payment_method ?? 'cash',
+        payment_method: input.payment_method ?? 'bank_transfer',
         payment_date: purchase.purchase_date,
         notes: `دفعة عند الشراء: ${purchase.item_name}`,
       });
@@ -843,7 +843,7 @@ export class DafterRepository {
     const sale = await this.db.getById<Sale>('sales', saleId);
     if (!sale || sale.status === 'reversed') return;
 
-    const { refundCollected = true, paymentMethod = 'cash' } = options;
+    const { refundCollected = true, paymentMethod = 'bank_transfer' } = options;
     const allPayments = await this.db.getAll<Payment>('payments');
     const netCollected = getSalePaidAmount(sale, allPayments);
 

@@ -43,14 +43,14 @@ export function SalesView({
   const [currency, setCurrency] = React.useState<Currency>('ILS');
   const [fxRate, setFxRate] = React.useState('');
   const [initialPaid, setInitialPaid] = React.useState('');
-  const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>('cash');
+  const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>('bank_transfer');
   const [saleDate, setSaleDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [deliveryDetails, setDeliveryDetails] = React.useState('');
   const [createInvoice, setCreateInvoice] = React.useState(false);
 
   // Add payment modal state
   const [addPayAmount, setAddPayAmount] = React.useState('');
-  const [addPayMethod, setAddPayMethod] = React.useState<PaymentMethod>('cash');
+  const [addPayMethod, setAddPayMethod] = React.useState<PaymentMethod>('bank_transfer');
   const [addPayNotes, setAddPayNotes] = React.useState('');
 
   React.useEffect(() => {
@@ -501,7 +501,7 @@ export function SalesView({
                       refundCollected: reverseRefund,
                     });
                     setReverseTarget(null);
-                    onNotify('تم عكس العملية محاسبياً وتحديث المقاعد والتدفق النقدي.', 'success');
+                    onNotify('تم عكس العملية محاسبياً وتحديث المقاعد والتدفق المالي.', 'success');
                   } catch (err) {
                     onNotify(err instanceof Error ? err.message : 'تعذر عكس العملية.', 'error');
                   }
@@ -520,7 +520,7 @@ export function SalesView({
             <div className="form-field full">
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input type="checkbox" checked={reverseRefund} onChange={(e) => setReverseRefund(e.target.checked)} />
-                تسجيل استرداد نقدي للمبلغ المحصّل (لتصحيح التدفق النقدي تلقائياً)
+                تسجيل استرداد مالي للمبلغ المحصّل (لتصحيح التدفق المالي تلقائياً)
               </label>
             </div>
           </div>

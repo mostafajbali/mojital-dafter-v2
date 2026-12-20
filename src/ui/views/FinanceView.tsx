@@ -3,8 +3,10 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Currency, Expense, PaymentMethod, StoreSnapshot } from '../../domain/types';
 import {
   calculateFinancialSummary,
+  calculateWalletBalances,
   CURRENCIES,
   formatCurrency,
+  getPaymentMethodLabel,
   getPurchasePaymentStatus,
   getSalePaymentStatus,
   PAYMENT_METHOD_LABELS,
@@ -29,7 +31,7 @@ export function FinanceView({
   const [amount, setAmount] = React.useState('');
   const [currency, setCurrency] = React.useState<Currency>('ILS');
   const [fxRate, setFxRate] = React.useState('');
-  const [payMethod, setPayMethod] = React.useState<PaymentMethod>('cash');
+  const [payMethod, setPayMethod] = React.useState<PaymentMethod>('bank_transfer');
   const [receiptRef, setReceiptRef] = React.useState('');
 
   const summary = calculateFinancialSummary({
@@ -38,6 +40,8 @@ export function FinanceView({
     purchases: snapshot.purchases,
     expenses: snapshot.expenses,
   });
+
+  const walletBalances = calculateWalletBalances(snapshot.payments, snapshot.expenses);
 
   const customerMap = new Map(snapshot.customers.map((c) => [c.id, c.name]));
   const supplierMap = new Map(snapshot.suppliers.map((s) => [s.id, s.platform_name]));
@@ -83,13 +87,14 @@ export function FinanceView({
 
       <div className="kpi-grid">
         <div className="kpi-card accent">
-          <div className="kpi-label">إجمالي الرصيد النقدي (التدفق الصافي)</div>
+          <div className="kpi-label">إجمالي الرصيد المالي (التدفق الصافي)</div>
           <div className="kpi-value"><CurrencyBreakdown map={summary.netCashFlow} /></div>
           <div className="kpi-sub">مكافئ ILS موثّق: <span className="num">{formatCurrency(summary.ilsEquivalent.netBalance, 'ILS')}</span></div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">إجمالي التحصيلات الداخلة</div>
-          <div className="kpi-value"><CurrencyBreakdown map={summary.cashIn} /></div>
+          <div className="kpi-label">رصيد محفظة البنك (تحويل بنكي)</div>
+          <div className="kpi-value"><CurrencyBreakdown map={walletBalances.bank_transfer} /></div>
+          <div className="kpi-sub">محفظة إلكترونية: <CurrencyBreakdown map={walletBalances.e_wallet} /></div>
         </div>
         <div className="kpi-card warn">
           <div className="kpi-label">ديون العملاء</div>
@@ -152,7 +157,7 @@ export function FinanceView({
                                   amount: status.remaining,
                                   currency: sale.currency,
                                   fx_rate_to_ils: sale.fx_rate_to_ils,
-                                  payment_method: 'cash',
+                                  payment_method: 'bank_transfer',
                                   notes: `تحصيل متبقي دين: ${sale.service_name}`,
                                 });
                                 onNotify('تم تحصيل الدين بالكامل.', 'success');
@@ -204,7 +209,7 @@ export function FinanceView({
                                   amount: status.remaining,
                                   currency: purchase.currency,
                                   fx_rate_to_ils: purchase.fx_rate_to_ils,
-                                  payment_method: 'cash',
+                                  payment_method: 'bank_transfer',
                                   notes: `سداد مستحق مورد: ${purchase.item_name}`,
                                 });
                                 onNotify('تم سداد مستحق المورد.', 'success');
@@ -241,7 +246,7 @@ export function FinanceView({
                         <td><strong>{e.description}</strong></td>
                         <td><span className="badge badge-neutral">{e.category}</span></td>
                         <td className="num">{formatCurrency(e.amount, e.currency)}</td>
-                        <td>{PAYMENT_METHOD_LABELS[e.payment_method] ?? e.payment_method}</td>
+                        <td>{getPaymentMethodLabel(e.payment_method)}</td>
                         <td className="num">{e.expense_date}</td>
                         <td>
                           <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => setDeleteExp(e)}>
@@ -278,7 +283,7 @@ export function FinanceView({
                           </span>
                         </td>
                         <td className="num">{formatCurrency(p.amount, p.currency)}</td>
-                        <td>{PAYMENT_METHOD_LABELS[p.payment_method] ?? p.payment_method}</td>
+                        <td>{getPaymentMethodLabel(p.payment_method)}</td>
                         <td className="num">{p.payment_date}</td>
                         <td>{p.notes || p.target_type}</td>
                       </tr>

@@ -40,7 +40,7 @@ export function AccountsView({
   const [notes, setNotes] = React.useState('');
   const [createPurchase, setCreatePurchase] = React.useState(false);
   const [paidToSupplier, setPaidToSupplier] = React.useState('');
-  const [payMethod, setPayMethod] = React.useState<PaymentMethod>('cash');
+  const [payMethod, setPayMethod] = React.useState<PaymentMethod>('bank_transfer');
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const liveSelectedAcc = selectedAcc

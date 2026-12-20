@@ -145,7 +145,7 @@ export function ReportsView({
           <div className="kpi-value"><CurrencyBreakdown map={summary.salesTotal} /></div>
         </div>
         <div className="kpi-card accent">
-          <div className="kpi-label">الأرباح المحققة نقدياً</div>
+          <div className="kpi-label">الأرباح المحققة فعلياً</div>
           <div className="kpi-value"><CurrencyBreakdown map={summary.realizedProfit} /></div>
         </div>
         <div className="kpi-card">
@@ -153,7 +153,7 @@ export function ReportsView({
           <div className="kpi-value"><CurrencyBreakdown map={summary.expectedProfit} /></div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">صافي التدفق النقدي</div>
+          <div className="kpi-label">صافي التدفق المالي</div>
           <div className="kpi-value"><CurrencyBreakdown map={summary.netCashFlow} /></div>
         </div>
         <div className="kpi-card">

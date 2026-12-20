@@ -39,7 +39,7 @@ export function SuppliersView({
 
   // Pay supplier modal
   const [payAmount, setPayAmount] = React.useState('');
-  const [payTargetMethod, setPayTargetMethod] = React.useState<PaymentMethod>('cash');
+  const [payTargetMethod, setPayTargetMethod] = React.useState<PaymentMethod>('bank_transfer');
 
   const supMap = new Map(snapshot.suppliers.map((s) => [s.id, s.platform_name]));
 

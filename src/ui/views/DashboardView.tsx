@@ -122,7 +122,7 @@ export function DashboardView({
         </div>
 
         <div className="kpi-card accent">
-          <div className="kpi-label">الأرباح المحققة فعلياً (نقدياً)</div>
+          <div className="kpi-label">الأرباح المحققة فعلياً (المحصّلة)</div>
           <div className="kpi-value">
             <CurrencyBreakdown map={summary.realizedProfit} />
           </div>
@@ -138,7 +138,7 @@ export function DashboardView({
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-label">التدفق النقدي الصافي (الرصيد الإجمالي)</div>
+          <div className="kpi-label">التدفق المالي الصافي (الرصيد الإجمالي)</div>
           <div className="kpi-value">
             <CurrencyBreakdown map={summary.netCashFlow} />
           </div>
