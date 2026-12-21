@@ -41,51 +41,74 @@ export function generateNotifications(
     });
   };
 
-  // 1. Subscription expiry alerts (7d, 3d, 1d, expired)
+  // Map active sales & customers by account_id so expiry alerts name the exact subscriber
+  const customerMap = new Map(snapshot.customers.map((c) => [c.id, c]));
+  const subscribersByAccount = new Map<string, Array<{ id: string; name: string; phone: string }>>();
+  for (const sale of snapshot.sales) {
+    if (sale.status !== 'active' || !sale.account_id) continue;
+    const cust = customerMap.get(sale.customer_id);
+    if (!cust) continue;
+    const list = subscribersByAccount.get(sale.account_id) ?? [];
+    if (!list.some((x) => x.id === cust.id)) {
+      list.push({ id: cust.id, name: cust.name, phone: cust.phone });
+    }
+    subscribersByAccount.set(sale.account_id, list);
+  }
+
+  // 1. Subscription expiry alerts (7d, 3d, 1d, expired) — linked directly to the subscriber
   for (const acc of snapshot.accounts) {
     if (!acc.end_date || acc.status === 'suspended') continue;
     const diff = daysBetween(todayIso, acc.end_date);
+    const subs = subscribersByAccount.get(acc.id) ?? [];
+    const primarySub = subs[0] ?? null;
+    const subSummary = subs.length
+      ? subs.map((s) => (s.phone && !s.name.includes(s.phone) ? `${s.name} (${s.phone})` : s.name)).join('، ')
+      : null;
+    const targetType: AppNotification['entity_type'] = primarySub ? 'customer' : 'account';
+    const targetId = primarySub ? primarySub.id : acc.id;
+    const subTag = subSummary ? ` — المشترك: ${subSummary}` : '';
+    const subBodyPrefix = subSummary ? `المشترك: ${subSummary} • ` : '';
+
     if (diff < 0) {
       upsertAlert(
-        `acc-expired:${acc.id}:${acc.end_date}`,
+        `v2:acc-expired:${acc.id}:${acc.end_date}`,
         'expired',
-        `اشتراك منتهٍ: ${acc.platform}`,
-        `انتهى حساب ${acc.platform} (${acc.product_type}) بتاريخ ${acc.end_date}.`,
-        'account',
-        acc.id
+        `اشتراك منتهٍ: ${acc.platform}${subTag}`,
+        `${subBodyPrefix}انتهى اشتراك ${acc.platform} (${acc.product_type}) بتاريخ ${acc.end_date}. اضغط لفتح ملف المشترك.`,
+        targetType,
+        targetId
       );
     } else if (diff <= 1) {
       upsertAlert(
-        `acc-1d:${acc.id}:${acc.end_date}`,
+        `v2:acc-1d:${acc.id}:${acc.end_date}`,
         'expiry_1d',
-        `ينتهي خلال يوم: ${acc.platform}`,
-        `حساب ${acc.platform} (${acc.product_type}) ينتهي بتاريخ ${acc.end_date}.`,
-        'account',
-        acc.id
+        `ينتهي خلال ${diff === 0 ? 'اليوم' : 'يوم'}: ${acc.platform}${subTag}`,
+        `${subBodyPrefix}اشتراك ${acc.platform} (${acc.product_type}) ينتهي بتاريخ ${acc.end_date}. اضغط لفتح ملف المشترك.`,
+        targetType,
+        targetId
       );
     } else if (diff <= 3) {
       upsertAlert(
-        `acc-3d:${acc.id}:${acc.end_date}`,
+        `v2:acc-3d:${acc.id}:${acc.end_date}`,
         'expiry_3d',
-        `ينتهي خلال ${diff} أيام: ${acc.platform}`,
-        `حساب ${acc.platform} (${acc.product_type}) ينتهي بتاريخ ${acc.end_date}.`,
-        'account',
-        acc.id
+        `متبقي ${diff} أيام: ${acc.platform}${subTag}`,
+        `${subBodyPrefix}اشتراك ${acc.platform} (${acc.product_type}) ينتهي بتاريخ ${acc.end_date}. اضغط لفتح ملف المشترك.`,
+        targetType,
+        targetId
       );
     } else if (diff <= 7) {
       upsertAlert(
-        `acc-7d:${acc.id}:${acc.end_date}`,
+        `v2:acc-7d:${acc.id}:${acc.end_date}`,
         'expiry_7d',
-        `ينتهي خلال ${diff} أيام: ${acc.platform}`,
-        `حساب ${acc.platform} (${acc.product_type}) ينتهي بتاريخ ${acc.end_date}.`,
-        'account',
-        acc.id
+        `متبقي ${diff} أيام: ${acc.platform}${subTag}`,
+        `${subBodyPrefix}اشتراك ${acc.platform} (${acc.product_type}) ينتهي بتاريخ ${acc.end_date}. اضغط لفتح ملف المشترك.`,
+        targetType,
+        targetId
       );
     }
   }
 
   // 2. Customer debt alerts
-  const customerMap = new Map(snapshot.customers.map((c) => [c.id, c]));
   for (const sale of snapshot.sales) {
     if (sale.status === 'reversed') continue;
     const { remaining } = getSalePaymentStatus(sale, snapshot.payments);

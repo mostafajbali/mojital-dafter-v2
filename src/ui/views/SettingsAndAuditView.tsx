@@ -1,9 +1,16 @@
 import React from 'react';
-import { Lock, Unlock, Download, Upload, RefreshCw, Cloud } from 'lucide-react';
+import { Lock, Unlock, Download, Upload, RefreshCw, Cloud, BellRing, BellOff, Send } from 'lucide-react';
 import type { StoreSnapshot, SyncConflict } from '../../domain/types';
 import { dafterRepo } from '../../data/repository';
 import { validateBackupFile } from '../../domain/csv';
 import { getSupabaseClient, isSupabaseConfigured } from '../../data/supabaseClient';
+import {
+  disableMobilePush,
+  enableMobilePush,
+  getPushStatus,
+  invokePushReminders,
+  type PushStatusInfo,
+} from '../../data/pushClient';
 import { ACTION_LABELS, ENTITY_TYPE_LABELS } from '../../domain/finance';
 
 import { EmptyState } from '../components/SharedUi';
@@ -23,6 +30,21 @@ export function SettingsAndAuditView({
   const [authEmail, setAuthEmail] = React.useState('');
   const [authPassword, setAuthPassword] = React.useState('');
   const [signedInEmail, setSignedInEmail] = React.useState<string | null>(null);
+  const [pushState, setPushState] = React.useState<PushStatusInfo>({
+    supported: false,
+    iosNeedsInstall: false,
+    permission: 'unsupported',
+    subscribed: false,
+  });
+  const [pushBusy, setPushBusy] = React.useState(false);
+
+  const refreshPushState = React.useCallback(async () => {
+    setPushState(await getPushStatus());
+  }, []);
+
+  React.useEffect(() => {
+    void refreshPushState();
+  }, [refreshPushState]);
 
   React.useEffect(() => {
     const client = getSupabaseClient();
@@ -226,6 +248,101 @@ export function SettingsAndAuditView({
                   <button type="submit" className="btn btn-primary">تسجيل الدخول وتفعيل المزامنة</button>
                 </div>
               </form>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Push Notifications */}
+      <div className="panel">
+        <div className="panel-header">
+          <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <BellRing size={16} /> إشعارات الموبايل التلقائية (Web Push — والتطبيق مغلق)
+          </h2>
+          <span className={`badge ${pushState.subscribed ? 'badge-success' : 'badge-warn'}`}>
+            {pushState.subscribed ? 'مفعّلة على هذا الجهاز' : 'غير مفعّلة بعد'}
+          </span>
+        </div>
+        <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13 }}>
+            تُرسل لك تنبيهات يومية تلقائية (الساعة 9 صباحاً و6 مساءً) عند بقاء 3 أيام أو يوم واحد على انتهاء أي اشتراك مع اسم المشترك، وعند لمس الإشعار يفتح ملف المشترك مباشرة لمراسلته عبر واتساب.
+          </p>
+          {pushState.iosNeedsInstall ? (
+            <div className="alert-box alert-warn">
+              على آيفون: أضف التطبيق للشاشة الرئيسية أولاً (زر المشاركة ← إضافة إلى الصفحة الرئيسية)، ثم افتحه من أيقونته واضغط تفعيل الإشعارات.
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!pushState.subscribed ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={pushBusy}
+                onClick={async () => {
+                  setPushBusy(true);
+                  try {
+                    const res = await enableMobilePush();
+                    onNotify(res.message, res.ok ? 'success' : 'error');
+                    await refreshPushState();
+                  } finally {
+                    setPushBusy(false);
+                  }
+                }}
+              >
+                <BellRing size={15} /> {pushBusy ? 'جارٍ التفعيل...' : 'تفعيل إشعارات الموبايل على هذا الجهاز'}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={pushBusy}
+                  onClick={async () => {
+                    setPushBusy(true);
+                    try {
+                      const res = await invokePushReminders('test');
+                      onNotify(res.message, res.ok ? 'success' : 'error');
+                    } finally {
+                      setPushBusy(false);
+                    }
+                  }}
+                >
+                  <Send size={14} /> إرسال إشعار تجريبي الآن
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={pushBusy}
+                  onClick={async () => {
+                    setPushBusy(true);
+                    try {
+                      const res = await invokePushReminders('check_now');
+                      onNotify(res.message, res.ok ? 'success' : 'error');
+                    } finally {
+                      setPushBusy(false);
+                    }
+                  }}
+                >
+                  <RefreshCw size={14} /> فحص تنبيهات الـ 3 أيام الآن
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-outline"
+                  disabled={pushBusy}
+                  onClick={async () => {
+                    setPushBusy(true);
+                    try {
+                      await disableMobilePush();
+                      await refreshPushState();
+                      onNotify('تم إيقاف الإشعارات على هذا الجهاز.', 'success');
+                    } finally {
+                      setPushBusy(false);
+                    }
+                  }}
+                >
+                  <BellOff size={14} /> إيقاف على هذا الجهاز
+                </button>
+              </>
             )}
           </div>
         </div>

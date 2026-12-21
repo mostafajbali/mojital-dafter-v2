@@ -1,14 +1,14 @@
-// MOJITAL DAFTER Service Worker — Offline-First App Shell & Asset Cache
+// MOJITAL DAFTER Service Worker — Offline-First App Shell, Asset Cache & Web Push Notifications
 // IMPORTANT: Never touches or clears IndexedDB user data during updates.
-// Waits for explicit SKIP_WAITING message or safe reload so open tabs never break mid-session.
 
-const CACHE_NAME = 'mojital-dafter-shell-v2';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'mojital-dafter-shell-v3';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/brand/mojital-logo-badge.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => undefined)
   );
+  self.skipWaiting();
 });
 
 self.addEventListener('message', (event) => {
@@ -24,6 +24,61 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+// Real Mobile & Desktop Push Notification handler (runs even when app is closed)
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'تنبيه اشتراك — MOJITAL DAFTER',
+    body: 'يوجد اشتراك قارب على الانتهاء. اضغط لعرض المشترك.',
+    url: '/',
+    tag: 'mojital-dafter-reminder',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/brand/mojital-logo-badge.jpg',
+      badge: '/brand/mojital-logo-badge.jpg',
+      dir: 'rtl',
+      lang: 'ar',
+      tag: payload.tag,
+      renotify: true,
+      vibrate: [180, 90, 180],
+      data: { url: payload.url || '/' },
+    })
+  );
+});
+
+// Open directly to the subscriber profile when the user taps the push notification
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.postMessage({ type: 'OPEN_PUSH_TARGET', url: targetUrl });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });
 
 self.addEventListener('fetch', (event) => {
@@ -49,7 +104,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets (including Vite hashed /assets/*.js and *.css): cache-first / SWR
+  // Same-origin static assets: cache-first / SWR
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {

@@ -9,9 +9,13 @@ import { ConfirmDeleteModal, CurrencyBreakdown, EmptyState, Modal } from '../com
 export function CustomersView({
   snapshot,
   onNotify,
+  initialSelectedCustomerId,
+  onConsumeInitialSelection,
 }: {
   snapshot: StoreSnapshot;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
+  initialSelectedCustomerId?: string | null;
+  onConsumeInitialSelection?: () => void;
 }) {
   const [showAdd, setShowAdd] = React.useState(false);
   const [name, setName] = React.useState('');
@@ -21,6 +25,15 @@ export function CustomersView({
   const [logText, setLogText] = React.useState('');
   const [logKind, setLogKind] = React.useState<'communication_log' | 'after_sales_log'>('after_sales_log');
   const [deleteTarget, setDeleteTarget] = React.useState<Customer | null>(null);
+
+  React.useEffect(() => {
+    if (!initialSelectedCustomerId) return;
+    const match = snapshot.customers.find((c) => c.id === initialSelectedCustomerId);
+    if (match) {
+      setSelected(match);
+      onConsumeInitialSelection?.();
+    }
+  }, [initialSelectedCustomerId, snapshot.customers, onConsumeInitialSelection]);
 
   const duplicates = showAdd ? findDuplicateCustomers(snapshot.customers, name, phone) : [];
 
@@ -156,6 +169,21 @@ export function CustomersView({
               <div><strong>رقم التواصل:</strong> <span className="ltr">{liveSelected.phone}</span></div>
               <div><strong>الملاحظات:</strong> {liveSelected.notes || '—'}</div>
             </div>
+            {liveSelected.normalized_phone ? (
+              <div>
+                <a
+                  href={`https://wa.me/${liveSelected.normalized_phone}?text=${encodeURIComponent(
+                    `مرحباً، نود تذكيركم بقرب موعد تجديد اشتراككم لدى MOJITAL. هل ترغبون بتجديد الاشتراك؟`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary btn-sm"
+                  style={{ display: 'inline-flex', textDecoration: 'none' }}
+                >
+                  <MessageSquare size={14} /> مراسلة المشترك عبر واتساب للتجديد
+                </a>
+              </div>
+            ) : null}
 
             <div>
               <strong>سجل المبيعات والاشتراكات:</strong>

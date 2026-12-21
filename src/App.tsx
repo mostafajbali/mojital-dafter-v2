@@ -25,6 +25,7 @@ import type { DigitalAccount, StoreSnapshot, SyncConflict, SyncStatus } from './
 import { globalSearch } from './domain/search';
 import { dafterRepo } from './data/repository';
 import { getSupabaseClient, isSupabaseConfigured } from './data/supabaseClient';
+import { enableMobilePush, getPushStatus } from './data/pushClient';
 import { SplashScreen } from './ui/components/SplashScreen';
 import { LoginScreen } from './ui/components/LoginScreen';
 import { DashboardView } from './ui/views/DashboardView';
@@ -87,9 +88,17 @@ export function App() {
 
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [notifOpen, setNotifOpen] = React.useState(false);
+  const [pushSubscribed, setPushSubscribed] = React.useState(false);
+  const [pushActivating, setPushActivating] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!notifOpen) return;
+    getPushStatus().then((st) => setPushSubscribed(st.subscribed));
+  }, [notifOpen]);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [quickSaleModal, setQuickSaleModal] = React.useState(false);
   const [preselectedAcc, setPreselectedAcc] = React.useState<DigitalAccount | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -169,6 +178,35 @@ export function App() {
     };
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => window.removeEventListener('pointermove', onMove);
+  }, []);
+
+  // Handle deep-link from Push Notification (?openCustomer=<id>) and SW postMessage
+  React.useEffect(() => {
+    const applyDeepLink = (rawUrl: string) => {
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        const custId = parsed.searchParams.get('openCustomer');
+        if (custId) {
+          setSelectedCustomerId(custId);
+          setRoute('customers');
+          if (window.location.search.includes('openCustomer=')) {
+            window.history.replaceState({}, '', '/');
+          }
+        }
+      } catch {
+        // ignore malformed URL
+      }
+    };
+
+    applyDeepLink(window.location.href);
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'OPEN_PUSH_TARGET' && typeof event.data.url === 'string') {
+        applyDeepLink(event.data.url);
+      }
+    };
+    navigator.serviceWorker?.addEventListener?.('message', onSwMessage);
+    return () => navigator.serviceWorker?.removeEventListener?.('message', onSwMessage);
   }, []);
 
   // Global keyboard shortcut Ctrl+K for unified search & Escape to dismiss
@@ -447,7 +485,14 @@ export function App() {
             />
           ) : null}
 
-          {route === 'customers' ? <CustomersView snapshot={snapshot} onNotify={showToast} /> : null}
+          {route === 'customers' ? (
+            <CustomersView
+              snapshot={snapshot}
+              onNotify={showToast}
+              initialSelectedCustomerId={selectedCustomerId}
+              onConsumeInitialSelection={() => setSelectedCustomerId(null)}
+            />
+          ) : null}
           {route === 'suppliers' ? <SuppliersView snapshot={snapshot} onNotify={showToast} /> : null}
           {route === 'finance' ? <FinanceView snapshot={snapshot} onNotify={showToast} /> : null}
           {route === 'reports' ? <ReportsView snapshot={snapshot} onNotify={showToast} /> : null}
@@ -501,6 +546,42 @@ export function App() {
               </div>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {!pushSubscribed && isAuthenticated ? (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    border: '1px solid rgba(224, 168, 46, 0.35)',
+                    background: 'rgba(224, 168, 46, 0.08)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span style={{ fontSize: 12.5 }}>
+                    فعّل إشعارات الموبايل ليصلك تنبيه قبل انتهاء أي اشتراك بـ 3 أيام حتى والتطبيق مغلق.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={pushActivating}
+                    onClick={async () => {
+                      setPushActivating(true);
+                      try {
+                        const res = await enableMobilePush();
+                        showToast(res.message, res.ok ? 'success' : 'error');
+                        if (res.ok) setPushSubscribed(true);
+                      } finally {
+                        setPushActivating(false);
+                      }
+                    }}
+                  >
+                    <Bell size={13} /> {pushActivating ? 'جارٍ التفعيل...' : 'تفعيل إشعارات الموبايل'}
+                  </button>
+                </div>
+              ) : null}
               {snapshot.notifications.length === 0 ? (
                 <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 24 }}>
                   لا توجد تنبيهات حالياً.
@@ -511,19 +592,26 @@ export function App() {
                     key={n.id}
                     style={{
                       padding: 12,
-                      borderRadius: 8,
+                      borderRadius: 10,
                       border: '1px solid var(--border-color)',
-                      background: n.is_read ? '#fff' : 'var(--accent-soft)',
+                      background: n.is_read ? 'var(--bg-card)' : 'var(--accent-soft)',
                       cursor: 'pointer',
                     }}
                     onClick={async () => {
                       await dafterRepo.markNotificationRead(n.id);
                       setNotifOpen(false);
-                      if (n.entity_type === 'account') navigate('accounts');
-                      else if (n.entity_type === 'sale') navigate('sales');
-                      else if (n.entity_type === 'purchase' || n.entity_type === 'supplier') navigate('suppliers');
-                      else if (n.entity_type === 'customer') navigate('customers');
-                      else navigate('finance');
+                      if (n.entity_type === 'customer') {
+                        setSelectedCustomerId(n.entity_id);
+                        navigate('customers');
+                      } else if (n.entity_type === 'account') {
+                        navigate('accounts');
+                      } else if (n.entity_type === 'sale') {
+                        navigate('sales');
+                      } else if (n.entity_type === 'purchase' || n.entity_type === 'supplier') {
+                        navigate('suppliers');
+                      } else {
+                        navigate('finance');
+                      }
                     }}
                   >
                     <div style={{ fontWeight: 700, fontSize: 13.5 }}>{n.title}</div>
