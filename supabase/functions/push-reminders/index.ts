@@ -162,8 +162,8 @@ Deno.serve(async (req) => {
     }
 
     const res = await sendToSubscriptions(admin, subs as PushSubRow[], {
-      title: 'إشعارات MOJITAL DAFTER مفعّلة بنجاح ✅',
-      body: 'ستصلك تنبيهات الاشتراكات المتبقي لها 3 أيام أو يوم واحد مع اسم المشترك تلقائياً هنا.',
+      title: 'MOJITAL DAFTER • دفتر موجيتال',
+      body: 'تم تفعيل الإشعارات بنجاح ✅ ستصلك تنبيهات الاشتراكات المتبقي لها 3 أيام أو يوم واحد مع اسم المشترك تلقائياً.',
       url: '/',
       tag: 'mojital-test-push',
     });
@@ -231,16 +231,17 @@ Deno.serve(async (req) => {
           : sub.name
         : acc.product_type;
 
-      const title =
+      const statusLine =
         diff < 0
           ? `انتهى اشتراك ${subLabel}`
           : diff === 0
-            ? `ينتهي اليوم: ${subLabel}`
+            ? `ينتهي اليوم اشتراك ${subLabel}`
             : diff === 1
-              ? `متبقي يوم واحد: ${subLabel}`
-              : `متبقي ${diff} أيام: ${subLabel}`;
+              ? `متبقي يوم واحد لاشتراك ${subLabel}`
+              : `متبقي ${diff} أيام لاشتراك ${subLabel}`;
 
-      const body = `الخدمة: ${acc.platform} (${acc.product_type}) • ينتهي بتاريخ ${endDate}. اضغط لفتح ملف المشترك ومراسلته.`;
+      const title = 'MOJITAL DAFTER • دفتر موجيتال';
+      const body = `${statusLine}\nالخدمة: ${acc.platform} (${acc.product_type}) • ينتهي ${endDate}`;
       const url = sub ? `/?openCustomer=${encodeURIComponent(sub.id)}` : '/';
 
       const sendRes = await sendToSubscriptions(admin, subs as PushSubRow[], {

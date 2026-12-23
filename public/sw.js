@@ -1,7 +1,7 @@
 // MOJITAL DAFTER Service Worker — Offline-First App Shell, Asset Cache & Web Push Notifications
 // IMPORTANT: Never touches or clears IndexedDB user data during updates.
 
-const CACHE_NAME = 'mojital-dafter-shell-v3';
+const CACHE_NAME = 'mojital-dafter-shell-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/brand/mojital-logo-badge.jpg'];
 
 self.addEventListener('install', (event) => {
@@ -29,7 +29,7 @@ self.addEventListener('activate', (event) => {
 // Real Mobile & Desktop Push Notification handler (runs even when app is closed)
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'تنبيه اشتراك — MOJITAL DAFTER',
+    title: 'MOJITAL DAFTER • دفتر موجيتال',
     body: 'يوجد اشتراك قارب على الانتهاء. اضغط لعرض المشترك.',
     url: '/',
     tag: 'mojital-dafter-reminder',
