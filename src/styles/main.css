@@ -100,6 +100,15 @@ textarea {
   display: inline-block;
 }
 
+td.ltr,
+th.ltr,
+td.num,
+th.num {
+  display: table-cell;
+  text-align: right;
+  vertical-align: middle;
+}
+
 /* ============================================================================
    Keyframes & Motion System
    ============================================================================ */
