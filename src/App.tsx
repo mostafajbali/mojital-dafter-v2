@@ -292,58 +292,65 @@ export function App() {
         </div>
 
         <nav className="sidebar-nav">
-          <div>
-            <div className="nav-group-label">الإدارة</div>
-            <button type="button" className={`nav-item ${route === 'dashboard' ? 'active' : ''}`} onClick={() => navigate('dashboard')}>
-              <LayoutDashboard size={17} /> لوحة التحكم
-            </button>
-            <button type="button" className={`nav-item ${route === 'reports' ? 'active' : ''}`} onClick={() => navigate('reports')}>
-              <BarChart3 size={17} /> التقارير
-            </button>
-            <button type="button" className={`nav-item ${route === 'settings' ? 'active' : ''}`} onClick={() => navigate('settings')}>
-              <ShieldCheck size={17} /> الأمان والنشاط والنسخ
-            </button>
-          </div>
-
-          <div>
-            <div className="nav-group-label">أقسام خدمات موجيتال</div>
-            <button type="button" className={`nav-item ${route === 'media' ? 'active' : ''}`} onClick={() => navigate('media')}>
-              <Clapperboard size={17} /> التصوير والمونتاج
-            </button>
-            <button type="button" className={`nav-item ${route === 'marketing' ? 'active' : ''}`} onClick={() => navigate('marketing')}>
-              <Megaphone size={17} /> التسويق الرقمي
-            </button>
-            <button type="button" className={`nav-item ${route === 'software' ? 'active' : ''}`} onClick={() => navigate('software')}>
-              <Code2 size={17} /> الخدمات البرمجية
-            </button>
-          </div>
-
-          <div>
-            <div className="nav-group-label">الاشتراكات</div>
-            <button type="button" className={`nav-item ${route === 'accounts' ? 'active' : ''}`} onClick={() => navigate('accounts')}>
-              <KeyRound size={17} /> الحسابات والاشتراكات
-            </button>
-            <button type="button" className={`nav-item ${route === 'sales' ? 'active' : ''}`} onClick={() => navigate('sales')}>
-              <ShoppingCart size={17} /> المبيعات والتسليم
-            </button>
-            <button type="button" className={`nav-item ${route === 'suppliers' ? 'active' : ''}`} onClick={() => navigate('suppliers')}>
-              <Truck size={17} /> الموردون والمشتريات
-            </button>
-          </div>
-
-          <div>
-            <div className="nav-group-label">المالية</div>
-            <button type="button" className={`nav-item ${route === 'finance' ? 'active' : ''}`} onClick={() => navigate('finance')}>
-              <Wallet size={17} /> الرصيد، الديون، المصروفات
-            </button>
-          </div>
-
-          <div>
-            <div className="nav-group-label">العملاء</div>
-            <button type="button" className={`nav-item ${route === 'customers' ? 'active' : ''}`} onClick={() => navigate('customers')}>
-              <Users size={17} /> سجل العملاء
-            </button>
-          </div>
+          {(
+            [
+              {
+                group: 'الإدارة',
+                items: [
+                  { key: 'dashboard' as RouteKey, label: 'لوحة التحكم', Icon: LayoutDashboard },
+                  { key: 'reports' as RouteKey, label: 'التقارير', Icon: BarChart3 },
+                  { key: 'settings' as RouteKey, label: 'الأمان والنشاط والنسخ', Icon: ShieldCheck },
+                ],
+              },
+              {
+                group: 'أقسام خدمات موجيتال',
+                items: [
+                  { key: 'media' as RouteKey, label: 'التصوير والمونتاج', Icon: Clapperboard },
+                  { key: 'marketing' as RouteKey, label: 'التسويق الرقمي', Icon: Megaphone },
+                  { key: 'software' as RouteKey, label: 'الخدمات البرمجية', Icon: Code2 },
+                ],
+              },
+              {
+                group: 'الاشتراكات',
+                items: [
+                  { key: 'accounts' as RouteKey, label: 'الحسابات والاشتراكات', Icon: KeyRound },
+                  { key: 'sales' as RouteKey, label: 'المبيعات والتسليم', Icon: ShoppingCart },
+                  { key: 'suppliers' as RouteKey, label: 'الموردون والمشتريات', Icon: Truck },
+                ],
+              },
+              {
+                group: 'المالية والعملاء',
+                items: [
+                  { key: 'finance' as RouteKey, label: 'الرصيد، الديون، المصروفات', Icon: Wallet },
+                  { key: 'customers' as RouteKey, label: 'سجل العملاء', Icon: Users },
+                ],
+              },
+            ]
+          ).map(({ group, items }) => (
+            <div key={group}>
+              <div className="nav-group-label">{group}</div>
+              {items.map(({ key, label, Icon }) => {
+                const isActive = route === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`nav-item ${isActive ? 'active' : ''}`}
+                    onClick={() => navigate(key)}
+                  >
+                    {isActive ? (
+                      <motion.span
+                        layoutId="sidebar-active-pill"
+                        className="nav-active-pill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      />
+                    ) : null}
+                    <Icon size={17} /> {label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar-footer">

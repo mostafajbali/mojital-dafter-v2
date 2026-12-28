@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import {
   Plus,
   AlertCircle,
@@ -14,6 +15,7 @@ import {
   Megaphone,
   KeyRound,
   Code2,
+  ArrowLeft,
 } from 'lucide-react';
 import type { CurrencyMap, StoreSnapshot } from '../../domain/types';
 import {
@@ -30,6 +32,7 @@ import {
 import { dafterRepo } from '../../data/repository';
 import { CurrencyBreakdown, EmptyState } from '../components/SharedUi';
 import { AddCustomerSubscriptionModal } from '../components/AddCustomerSubscriptionModal';
+import { AnimatedNumber, staggerContainer, staggerItem } from '../components/MotionPrimitives';
 
 function daysBetween(fromIso: string, toIso: string): number {
   const a = new Date(`${fromIso}T00:00:00`).getTime();
@@ -180,51 +183,68 @@ export function DashboardView({
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">لوحة التحكم</h1>
-          <p className="page-sub">
-            اليوم: <strong className="num">{todayIso}</strong> • آخر حركة مالية بتاريخ:{' '}
-            <strong className="num">{latestDate}</strong>
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" onClick={() => setShowUnifiedAdd(true)}>
-            <Plus size={16} /> إضافة عميل واشتراك
-          </button>
-        </div>
-      </div>
-
-      {/* Primary KPI Grid — All Linked Automatically */}
-      <div className="kpi-grid">
-        <div className="kpi-card accent">
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Wallet size={14} /> الرصيد الكلي
+      {/* Executive Hero Command Banner */}
+      <motion.section
+        className="hero-command-card"
+        initial={{ opacity: 0, y: 16, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div className="icon-medallion gold" style={{ width: 52, height: 52, borderRadius: 16 }}>
+            <Wallet size={24} />
           </div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={overallSummary.netCashFlow} />
-          </div>
-          <div className="kpi-sub">
-            آخر تاريخ: <span className="num">{latestDate}</span> • محفظة البنك:{' '}
-            <CurrencyBreakdown map={walletBalances.bank_transfer} />
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: '#cbd5e1' }}>
+              <span className="live-pulse-dot" />
+              <span>الرصيد الكلي الموحّد • آخر حركة: <strong className="num">{latestDate}</strong></span>
+            </div>
+            <div className="hero-balance-val">
+              <CurrencyBreakdown map={overallSummary.netCashFlow} />
+            </div>
+            <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+              محفظة البنك: <strong style={{ color: '#fce38a' }}><CurrencyBreakdown map={walletBalances.bank_transfer} /></strong>
+              {' • '}اليوم: <span className="num">{todayIso}</span>
+            </div>
           </div>
         </div>
 
-        <div className="kpi-card accent">
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <TrendingUp size={14} /> الربح الإجمالي الصافي
+        <motion.button
+          type="button"
+          className="btn btn-primary btn-shimmer"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          style={{ height: 44, padding: '0 20px', fontSize: 14 }}
+          onClick={() => setShowUnifiedAdd(true)}
+        >
+          <Plus size={18} /> إضافة عميل واشتراك
+        </motion.button>
+      </motion.section>
+
+      {/* Primary KPI Grid — Orchestrated Spring Stagger + Glowing Icon Medallions */}
+      <motion.div
+        className="kpi-grid"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
+        <motion.div className="kpi-card accent" variants={staggerItem} whileHover={{ y: -4 }}>
+          <div className="kpi-top-row">
+            <div className="kpi-label">الربح الإجمالي الصافي</div>
+            <span className="icon-medallion emerald"><TrendingUp size={18} /></span>
           </div>
           <div className="kpi-value">
             <CurrencyBreakdown map={netProfitTotal} />
           </div>
           <div className="kpi-sub">
-            ربح الاشتراكات قبل الإعلانات: <CurrencyBreakdown map={overallSummary.realizedProfit} />
+            قبل الإعلانات: <CurrencyBreakdown map={overallSummary.realizedProfit} />
           </div>
-        </div>
+        </motion.div>
 
-        <div className="kpi-card">
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Sparkles size={14} /> الربح اليومي ({todayIso})
+        <motion.div className="kpi-card" variants={staggerItem} whileHover={{ y: -4 }}>
+          <div className="kpi-top-row">
+            <div className="kpi-label">الربح اليومي</div>
+            <span className="icon-medallion gold"><Sparkles size={18} /></span>
           </div>
           <div className="kpi-value">
             <CurrencyBreakdown map={dailyNetProfit} />
@@ -232,53 +252,75 @@ export function DashboardView({
           <div className="kpi-sub">
             مبيعات اليوم: <CurrencyBreakdown map={todaySummary.salesTotal} />
           </div>
-        </div>
+        </motion.div>
 
-        <div className="kpi-card">
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Receipt size={14} /> التكاليف والإعلانات
+        <motion.div className="kpi-card" variants={staggerItem} whileHover={{ y: -4 }}>
+          <div className="kpi-top-row">
+            <div className="kpi-label">التكاليف والإعلانات</div>
+            <span className="icon-medallion rose"><Receipt size={18} /></span>
           </div>
           <div className="kpi-value">
             <CurrencyBreakdown map={overallSummary.expensesTotal} />
           </div>
           <div className="kpi-sub">
-            إعلانات ومصاريف • تكلفة شراء الاشتراكات: <CurrencyBreakdown map={subscriptionCostTotal} />
+            تكلفة الاشتراكات: <CurrencyBreakdown map={subscriptionCostTotal} />
           </div>
-        </div>
+        </motion.div>
 
-        <div className="kpi-card" style={{ cursor: 'pointer' }} onClick={() => onNavigate('customers')}>
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Users size={14} /> إجمالي العملاء
+        <motion.div
+          className="kpi-card"
+          variants={staggerItem}
+          whileHover={{ y: -4 }}
+          whileTap={{ scale: 0.98 }}
+          style={{ cursor: 'pointer' }}
+          onClick={() => onNavigate('customers')}
+        >
+          <div className="kpi-top-row">
+            <div className="kpi-label">إجمالي العملاء</div>
+            <span className="icon-medallion cyan"><Users size={18} /></span>
           </div>
           <div className="kpi-value">
-            <span className="num">{snapshot.customers.length}</span> عميل
+            <AnimatedNumber value={snapshot.customers.length} /> عميل
           </div>
           <div className="kpi-sub">اضغط لعرض قائمة العملاء الكاملة</div>
-        </div>
+        </motion.div>
 
-        <div className="kpi-card">
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <CheckCircle2 size={14} /> الاشتراكات النشطة
+        <motion.div className="kpi-card" variants={staggerItem} whileHover={{ y: -4 }}>
+          <div className="kpi-top-row">
+            <div className="kpi-label">الاشتراكات النشطة</div>
+            <span className="icon-medallion emerald"><CheckCircle2 size={18} /></span>
           </div>
           <div className="kpi-value">
-            <span className="num">{activeSubscriptions.length}</span> اشتراك نشط
+            <AnimatedNumber value={activeSubscriptions.length} /> اشتراك
           </div>
-          <div className="kpi-sub">تُحذف المنتهية تلقائياً من القائمة النشطة</div>
-        </div>
+          <div className="kpi-sub">تُزال المنتهية تلقائياً</div>
+        </motion.div>
 
-        <div className={`kpi-card ${expiringWithin2Days.length > 0 ? 'danger' : ''}`}>
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Clock size={14} /> تنتهي خلال يومين
+        <motion.div
+          className={`kpi-card ${expiringWithin2Days.length > 0 ? 'danger' : ''}`}
+          variants={staggerItem}
+          whileHover={{ y: -4 }}
+        >
+          <div className="kpi-top-row">
+            <div className="kpi-label">تنتهي خلال يومين</div>
+            <span className={`icon-medallion rose ${expiringWithin2Days.length > 0 ? 'urgent-pulse' : ''}`}>
+              <Clock size={18} />
+            </span>
           </div>
           <div className="kpi-value">
-            <span className="num">{expiringWithin2Days.length}</span> اشتراك
+            <AnimatedNumber value={expiringWithin2Days.length} /> اشتراك
           </div>
-          <div className="kpi-sub">تنتهي اليوم أو خلال يومين (تُزال تلقائياً بعد الانتهاء)</div>
-        </div>
+          <div className="kpi-sub">تُحذف تلقائياً بعد الانتهاء</div>
+        </motion.div>
 
-        <div className={`kpi-card ${debtorsList.length > 0 ? 'warn' : ''}`}>
-          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <AlertCircle size={14} /> أشخاص عليهم دفعات
+        <motion.div
+          className={`kpi-card ${debtorsList.length > 0 ? 'warn' : ''}`}
+          variants={staggerItem}
+          whileHover={{ y: -4 }}
+        >
+          <div className="kpi-top-row">
+            <div className="kpi-label">أشخاص عليهم دفعات</div>
+            <span className="icon-medallion amber"><AlertCircle size={18} /></span>
           </div>
           <div className="kpi-value">
             <CurrencyBreakdown map={overallSummary.customerDebts} />
@@ -286,131 +328,112 @@ export function DashboardView({
           <div className="kpi-sub">
             عدد الأشخاص: <strong className="num">{uniqueDebtorCount}</strong>
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
-      {/* Department Breakdown Card (Subscriptions vs Media vs Digital Marketing) */}
-      <div className="panel" style={{ marginBottom: 16 }}>
+      {/* Department Showcase Cards (Subscriptions • Media • Marketing • Software) */}
+      <motion.div
+        className="panel"
+        style={{ marginBottom: 16 }}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.14, duration: 0.3 }}
+      >
         <div className="panel-header">
-          <h2 className="panel-title">تفصيل المبيعات والأرباح حسب القسم</h2>
+          <h2 className="panel-title">أقسام موجيتال — تفصيل المبيعات والأرباح</h2>
         </div>
-        <div
-          className="panel-body"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: 12,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => onNavigate('accounts')}
-            style={{
-              textAlign: 'right',
-              padding: 14,
-              borderRadius: 12,
-              border: '1px solid var(--border-color)',
-              background: 'rgba(224, 168, 46, 0.06)',
-              color: 'inherit',
-              cursor: 'pointer',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <KeyRound size={15} /> الاشتراكات الرقمية
-              </strong>
-              <span className="badge badge-neutral">{deptBreakdown.subscriptions.count} عملية</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              المبيعات: <CurrencyBreakdown map={deptBreakdown.subscriptions.salesTotal} />
-            </div>
-            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
-              الربح المحصّل: <CurrencyBreakdown map={deptBreakdown.subscriptions.realizedProfit} />
-            </div>
-          </button>
+        <div className="panel-body">
+          <div className="dept-grid">
+            <motion.button
+              type="button"
+              className="dept-card"
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onNavigate('accounts')}
+            >
+              <div className="kpi-top-row">
+                <span className="icon-medallion gold"><KeyRound size={18} /></span>
+                <span className="badge badge-neutral">{deptBreakdown.subscriptions.count} عملية</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 4 }}>الاشتراكات الرقمية</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                المبيعات: <CurrencyBreakdown map={deptBreakdown.subscriptions.salesTotal} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                <span style={{ fontSize: 13, color: 'var(--success)', fontWeight: 700 }}>
+                  الربح: <CurrencyBreakdown map={deptBreakdown.subscriptions.realizedProfit} />
+                </span>
+                <ArrowLeft size={15} className="dept-card-arrow" style={{ color: 'var(--gold-light)' }} />
+              </div>
+            </motion.button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('media')}
-            style={{
-              textAlign: 'right',
-              padding: 14,
-              borderRadius: 12,
-              border: '1px solid var(--border-color)',
-              background: 'rgba(224, 168, 46, 0.06)',
-              color: 'inherit',
-              cursor: 'pointer',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Clapperboard size={15} /> التصوير والمونتاج
-              </strong>
-              <span className="badge badge-neutral">{deptBreakdown.media.count} مشروع</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              المبيعات: <CurrencyBreakdown map={deptBreakdown.media.salesTotal} />
-            </div>
-            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
-              الربح المحصّل: <CurrencyBreakdown map={deptBreakdown.media.realizedProfit} />
-            </div>
-          </button>
+            <motion.button
+              type="button"
+              className="dept-card"
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onNavigate('media')}
+            >
+              <div className="kpi-top-row">
+                <span className="icon-medallion violet"><Clapperboard size={18} /></span>
+                <span className="badge badge-neutral">{deptBreakdown.media.count} مشروع</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 4 }}>التصوير والمونتاج</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                المبيعات: <CurrencyBreakdown map={deptBreakdown.media.salesTotal} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                <span style={{ fontSize: 13, color: 'var(--success)', fontWeight: 700 }}>
+                  الربح: <CurrencyBreakdown map={deptBreakdown.media.realizedProfit} />
+                </span>
+                <ArrowLeft size={15} className="dept-card-arrow" style={{ color: '#c084fc' }} />
+              </div>
+            </motion.button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('marketing')}
-            style={{
-              textAlign: 'right',
-              padding: 14,
-              borderRadius: 12,
-              border: '1px solid var(--border-color)',
-              background: 'rgba(224, 168, 46, 0.06)',
-              color: 'inherit',
-              cursor: 'pointer',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Megaphone size={15} /> التسويق الرقمي
-              </strong>
-              <span className="badge badge-neutral">{deptBreakdown.marketing.count} حملة</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              المبيعات: <CurrencyBreakdown map={deptBreakdown.marketing.salesTotal} />
-            </div>
-            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
-              الأتعاب والربح: <CurrencyBreakdown map={deptBreakdown.marketing.realizedProfit} />
-            </div>
-          </button>
+            <motion.button
+              type="button"
+              className="dept-card"
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onNavigate('marketing')}
+            >
+              <div className="kpi-top-row">
+                <span className="icon-medallion cyan"><Megaphone size={18} /></span>
+                <span className="badge badge-neutral">{deptBreakdown.marketing.count} حملة</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 4 }}>التسويق الرقمي</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                المبيعات: <CurrencyBreakdown map={deptBreakdown.marketing.salesTotal} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                <span style={{ fontSize: 13, color: 'var(--success)', fontWeight: 700 }}>
+                  الأتعاب: <CurrencyBreakdown map={deptBreakdown.marketing.realizedProfit} />
+                </span>
+                <ArrowLeft size={15} className="dept-card-arrow" style={{ color: '#22d3ee' }} />
+              </div>
+            </motion.button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('software')}
-            style={{
-              textAlign: 'right',
-              padding: 14,
-              borderRadius: 12,
-              border: '1px solid var(--border-color)',
-              background: 'rgba(224, 168, 46, 0.06)',
-              color: 'inherit',
-              cursor: 'pointer',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Code2 size={15} /> الخدمات البرمجية
-              </strong>
-              <span className="badge badge-neutral">{deptBreakdown.software.count} مشروع</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              المبيعات: <CurrencyBreakdown map={deptBreakdown.software.salesTotal} />
-            </div>
-            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
-              الربح المحصّل: <CurrencyBreakdown map={deptBreakdown.software.realizedProfit} />
-            </div>
-          </button>
+            <motion.button
+              type="button"
+              className="dept-card"
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onNavigate('software')}
+            >
+              <div className="kpi-top-row">
+                <span className="icon-medallion emerald"><Code2 size={18} /></span>
+                <span className="badge badge-neutral">{deptBreakdown.software.count} مشروع</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 4 }}>الخدمات البرمجية</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                المبيعات: <CurrencyBreakdown map={deptBreakdown.software.salesTotal} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                <span style={{ fontSize: 13, color: 'var(--success)', fontWeight: 700 }}>
+                  الربح: <CurrencyBreakdown map={deptBreakdown.software.realizedProfit} />
+                </span>
+                <ArrowLeft size={15} className="dept-card-arrow" style={{ color: '#34d399' }} />
+              </div>
+            </motion.button>
+          </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Actionable Tables: Expiring Soon (with Phone + WhatsApp) & Unpaid Balances */}
       <div className="grid-2">
