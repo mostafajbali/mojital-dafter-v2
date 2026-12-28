@@ -99,8 +99,30 @@ export function createSupabaseSyncAdapter(client: SupabaseClient): RemoteSyncAda
           }
         }
 
+        if (op.entity_type === 'notification' && typeof op.payload.dedupe_key === 'string') {
+          const { data: dupNotif } = await client
+            .from('notifications')
+            .select('id')
+            .eq('dedupe_key', op.payload.dedupe_key)
+            .maybeSingle();
+          if (dupNotif && dupNotif.id !== op.entity_id) {
+            return { status: 'duplicate' };
+          }
+        }
+
         const { error } = await client.from(table).upsert(op.payload, { onConflict: 'id' });
-        if (error) return { status: 'error', message: error.message };
+        if (error) {
+          // Treat unique constraint duplicates on idempotent tables (notifications dedupe_key,
+          // payments idempotency_key, invoices invoice_number) as already-synced duplicates
+          // instead of head-of-line blocking the entire device outbox.
+          if (
+            error.code === '23505' &&
+            (op.entity_type === 'notification' || op.entity_type === 'payment' || op.entity_type === 'invoice')
+          ) {
+            return { status: 'duplicate' };
+          }
+          return { status: 'error', message: error.message };
+        }
       }
 
       const { error: opInsErr } = await client.from('sync_operations').insert({
@@ -109,7 +131,9 @@ export function createSupabaseSyncAdapter(client: SupabaseClient): RemoteSyncAda
         entity_id: op.entity_id,
         op_type: op.op_type,
       });
-      if (opInsErr) return { status: 'error', message: opInsErr.message };
+      if (opInsErr && opInsErr.code !== '23505') {
+        return { status: 'error', message: opInsErr.message };
+      }
 
       return { status: 'applied', serverVersion: op.base_version + 1 };
     },

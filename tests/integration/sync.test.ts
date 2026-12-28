@@ -156,4 +156,54 @@ describe('Offline-First IndexedDB & Auto-Sync Engine', () => {
     expect(await db.getById('customers', 'c-del')).toBeUndefined();
     db.close();
   });
+
+  it('never allows a failing notification op to head-of-line block queued customer writes', async () => {
+    const db = await createDafterDb(dbName);
+    const cust = makeCustomer('c-after-notif', 'عميل من الهاتف بعد إشعار متعثر');
+    await db.putRecord('customers', cust);
+
+    // Put a failing notification BEFORE the customer in the outbox (reproduces multi-device dedupe_key collision)
+    await db.enqueueOutbox({
+      op_id: 'op-notif-fail',
+      entity_type: 'notification',
+      entity_id: 'notif-1',
+      op_type: 'upsert',
+      payload: { id: 'notif-1', dedupe_key: 'v2:acc-3d:dup' },
+      base_version: 0,
+      created_at: '2026-12-23T08:00:00Z',
+      retry_count: 0,
+      last_error: null,
+    });
+    await db.enqueueOutbox({
+      op_id: 'op-cust-ok',
+      entity_type: 'customer',
+      entity_id: cust.id,
+      op_type: 'upsert',
+      payload: cust as unknown as Record<string, unknown>,
+      base_version: 0,
+      created_at: '2026-12-28T08:00:00Z',
+      retry_count: 0,
+      last_error: null,
+    });
+
+    const pushedIds: string[] = [];
+    const adapter: RemoteSyncAdapter = {
+      async pushOperation(op) {
+        if (op.entity_type === 'notification') {
+          return { status: 'error', message: 'duplicate key value violates unique constraint' };
+        }
+        pushedIds.push(op.entity_id);
+        return { status: 'applied', serverVersion: 1 };
+      },
+      async pullDelta() {
+        return { changes: [], serverCursor: '2026-12-28T08:01:00Z' };
+      },
+    };
+
+    const engine = new SyncEngine(db, adapter);
+    const res = await engine.syncNow();
+    expect(res.status).toBe('synced');
+    expect(pushedIds).toEqual(['c-after-notif']);
+    db.close();
+  });
 });

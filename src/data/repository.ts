@@ -154,6 +154,7 @@ export class DafterRepository {
       const { data: sessData } = await client.auth.getSession();
       if (sessData.session?.access_token) {
         await attachRealtime(sessData.session.access_token);
+        await this.syncNow();
       }
 
       client.auth.onAuthStateChange((event, session) => {

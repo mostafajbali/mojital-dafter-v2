@@ -146,6 +146,21 @@ export class SyncEngine {
           await this.db.removeOutbox(op.op_id);
           conflicts++;
         } else {
+          // Never allow non-critical derived notifications or activity logs to head-of-line block
+          // core business writes (customers, sales, payments, accounts, expenses).
+          if (op.entity_type === 'notification' || op.entity_type === 'activity') {
+            if (op.retry_count >= 1) {
+              await this.db.removeOutbox(op.op_id);
+            } else {
+              await this.db.enqueueOutbox({
+                ...op,
+                retry_count: op.retry_count + 1,
+                last_error: res.message,
+              });
+            }
+            continue;
+          }
+
           await this.db.enqueueOutbox({
             ...op,
             retry_count: op.retry_count + 1,
