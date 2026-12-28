@@ -924,6 +924,8 @@ tr:last-child td {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .form-field.full {
@@ -939,12 +941,28 @@ tr:last-child td {
 .form-field input,
 .form-field select,
 .form-field textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid rgba(224, 168, 46, 0.24);
   border-radius: var(--radius-sm);
   padding: 9px 12px;
   background: rgba(5, 11, 17, 0.85);
   color: var(--text-primary);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-field input.ltr,
+.form-field select.ltr,
+.form-field textarea.ltr {
+  display: block;
+  width: 100%;
+}
+
+.form-field select {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .form-field select option {
@@ -1045,7 +1063,7 @@ html[data-theme='ledger-light'] .password-toggle-btn:hover {
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 630px;
-  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1060,11 +1078,17 @@ html[data-theme='ledger-light'] .password-toggle-btn:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .modal-body {
   padding: 18px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-footer {
@@ -1073,6 +1097,8 @@ html[data-theme='ledger-light'] .password-toggle-btn:hover {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .drawer-panel {
@@ -1206,10 +1232,84 @@ html[data-theme='ledger-light'] .password-toggle-btn:hover {
   }
   .grid-2,
   .form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid-2 > *,
+  .kpi-grid > *,
+  .form-grid > * {
+    min-width: 0;
+  }
+  .app-shell,
+  .main-area,
+  .page-content,
+  .panel {
+    max-width: 100vw;
+    overflow-x: clip;
   }
   .page-content {
-    padding: 14px 14px 88px;
+    padding: 14px 12px 88px;
+  }
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .page-header .btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+  .modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .modal-card {
+    max-width: 100%;
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+  }
+  .modal-header {
+    padding: 13px 14px;
+  }
+  .modal-header .panel-title {
+    font-size: 14.5px;
+  }
+  .modal-body {
+    padding: 14px;
+  }
+  .modal-footer {
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-footer .btn {
+    flex: 1 1 auto;
+    min-height: 42px;
+    justify-content: center;
+  }
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    font-size: 16px;
+    padding: 10px 12px;
+  }
+  .tabs .tab-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi-card {
+    padding: 12px;
+  }
+  .kpi-value {
+    font-size: 17px;
+  }
+  .toast {
+    inset-inline: 12px;
+    bottom: 72px;
+    text-align: center;
   }
   .mobile-bottom-bar {
     position: fixed;

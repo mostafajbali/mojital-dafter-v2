@@ -358,9 +358,9 @@ export function AddCustomerSubscriptionModal({
               />
             </div>
             <div className="form-field">
-              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                 <span>تاريخ الانتهاء *</span>
-                <span style={{ display: 'flex', gap: 4 }}>
+                <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                   <button type="button" className="btn btn-sm" style={{ padding: '2px 6px', fontSize: 11 }} onClick={() => setEndDate(addMonthsIso(startDate, 1))}>
                     +شهر
                   </button>
@@ -390,8 +390,8 @@ export function AddCustomerSubscriptionModal({
             </div>
             <div className="form-field">
               <label>العملة وطريقة الدفع</label>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} style={{ width: 95 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} style={{ width: 96, flex: '0 0 auto' }}>
                   {CURRENCIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
@@ -399,7 +399,7 @@ export function AddCustomerSubscriptionModal({
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 150px', minWidth: 0 }}
                 >
                   {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
                     <option key={k} value={k}>{v}</option>
