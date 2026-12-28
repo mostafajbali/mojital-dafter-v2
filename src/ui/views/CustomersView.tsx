@@ -1,10 +1,11 @@
 import React from 'react';
 import { Plus, Trash2, MessageSquare } from 'lucide-react';
 import type { Customer, StoreSnapshot } from '../../domain/types';
-import { findDuplicateCustomers, getCustomerFinancials } from '../../domain/customers';
+import { getCustomerFinancials } from '../../domain/customers';
 import { formatCurrency } from '../../domain/finance';
 import { dafterRepo } from '../../data/repository';
 import { ConfirmDeleteModal, CurrencyBreakdown, EmptyState, Modal } from '../components/SharedUi';
+import { AddCustomerSubscriptionModal } from '../components/AddCustomerSubscriptionModal';
 
 export function CustomersView({
   snapshot,
@@ -18,9 +19,6 @@ export function CustomersView({
   onConsumeInitialSelection?: () => void;
 }) {
   const [showAdd, setShowAdd] = React.useState(false);
-  const [name, setName] = React.useState('');
-  const [phone, setPhone] = React.useState('');
-  const [notes, setNotes] = React.useState('');
   const [selected, setSelected] = React.useState<Customer | null>(null);
   const [logText, setLogText] = React.useState('');
   const [logKind, setLogKind] = React.useState<'communication_log' | 'after_sales_log'>('after_sales_log');
@@ -35,22 +33,6 @@ export function CustomersView({
     }
   }, [initialSelectedCustomerId, snapshot.customers, onConsumeInitialSelection]);
 
-  const duplicates = showAdd ? findDuplicateCustomers(snapshot.customers, name, phone) : [];
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !phone.trim()) {
-      onNotify('يرجى إدخال اسم العميل ورقم التواصل.', 'error');
-      return;
-    }
-    await dafterRepo.createCustomer({ name, phone, notes });
-    setShowAdd(false);
-    setName('');
-    setPhone('');
-    setNotes('');
-    onNotify('تم تسجيل العميل بنجاح.', 'success');
-  };
-
   const liveSelected = selected ? snapshot.customers.find((c) => c.id === selected.id) ?? null : null;
 
   return (
@@ -61,7 +43,7 @@ export function CustomersView({
           <p className="page-sub">تسجيل مختصر بالاسم والرقم مع كشف التكرار وملف موحد لكل عميل</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowAdd(true)}>
-          <Plus size={16} /> إضافة عميل
+          <Plus size={16} /> إضافة عميل واشتراك
         </button>
       </div>
 
@@ -130,36 +112,11 @@ export function CustomersView({
       </div>
 
       {showAdd ? (
-        <Modal
-          title="تسجيل عميل جديد (مختصر)"
+        <AddCustomerSubscriptionModal
+          snapshot={snapshot}
           onClose={() => setShowAdd(false)}
-          footer={
-            <>
-              <button type="button" className="btn" onClick={() => setShowAdd(false)}>إلغاء</button>
-              <button type="submit" form="add-cust-form" className="btn btn-primary">حفظ العميل</button>
-            </>
-          }
-        >
-          <form id="add-cust-form" onSubmit={handleAdd} className="form-grid">
-            <div className="form-field">
-              <label>اسم العميل *</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="الاسم الكامل" />
-            </div>
-            <div className="form-field">
-              <label>رقم التواصل *</label>
-              <input className="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} required placeholder="059xxxxxxx" />
-            </div>
-            {duplicates.length > 0 ? (
-              <div className="form-field full alert-box alert-warn">
-                تنبيه تكرار: يوجد عميل مطابق بالفعل ({duplicates.map((d) => `${d.name} - ${d.phone}`).join('، ')}).
-              </div>
-            ) : null}
-            <div className="form-field full">
-              <label>ملاحظات (اختياري)</label>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </div>
-          </form>
-        </Modal>
+          onNotify={onNotify}
+        />
       ) : null}
 
       {liveSelected ? (

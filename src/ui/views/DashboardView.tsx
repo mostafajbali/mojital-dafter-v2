@@ -1,268 +1,453 @@
 import React from 'react';
-import { Plus, AlertCircle, TrendingUp } from 'lucide-react';
-import type { StoreSnapshot } from '../../domain/types';
-import { calculateFinancialSummary, ENTITY_TYPE_LABELS, formatCurrency, getLocalTodayIso } from '../../domain/finance';
-import { deriveAccountStatus, getRemainingSeats } from '../../domain/accounts';
+import {
+  Plus,
+  AlertCircle,
+  Users,
+  Wallet,
+  TrendingUp,
+  Clock,
+  MessageSquare,
+  CheckCircle2,
+  Receipt,
+  Sparkles,
+} from 'lucide-react';
+import type { CurrencyMap, StoreSnapshot } from '../../domain/types';
+import {
+  calculateFinancialSummary,
+  calculateWalletBalances,
+  CURRENCIES,
+  emptyCurrencyMap,
+  formatCurrency,
+  getLocalTodayIso,
+  getSalePaymentStatus,
+  roundMoney,
+} from '../../domain/finance';
+import { dafterRepo } from '../../data/repository';
 import { CurrencyBreakdown, EmptyState } from '../components/SharedUi';
+import { AddCustomerSubscriptionModal } from '../components/AddCustomerSubscriptionModal';
 
-type PeriodKey = 'all' | 'today' | '7d' | '30d' | 'month';
+function daysBetween(fromIso: string, toIso: string): number {
+  const a = new Date(`${fromIso}T00:00:00`).getTime();
+  const b = new Date(`${toIso}T00:00:00`).getTime();
+  return Math.round((b - a) / 86400000);
+}
 
-function filterByPeriod<T>(items: T[], getDate: (item: T) => string, period: PeriodKey): T[] {
-  if (period === 'all') return items;
-  const now = new Date();
-  const todayStr = getLocalTodayIso(now);
-  if (period === 'today') return items.filter((i) => getDate(i) === todayStr);
-  if (period === 'month') {
-    const ym = todayStr.slice(0, 7);
-    return items.filter((i) => getDate(i).startsWith(ym));
-  }
-  const days = period === '7d' ? 7 : 30;
-  const cutoff = getLocalTodayIso(new Date(now.getTime() - days * 86400000));
-  return items.filter((i) => getDate(i) >= cutoff);
+function buildWhatsAppUrl(normalizedPhone: string, message: string): string {
+  const digits = normalizedPhone.replace(/[^\d]/g, '');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 export function DashboardView({
   snapshot,
   onNavigate,
-  onOpenQuickSale,
+  onOpenCustomer,
+  onNotify,
 }: {
   snapshot: StoreSnapshot;
   onNavigate: (route: string) => void;
-  onOpenQuickSale: () => void;
+  onOpenCustomer?: (customerId: string) => void;
+  onNotify?: (msg: string, type?: 'success' | 'error') => void;
 }) {
-  const [period, setPeriod] = React.useState<PeriodKey>('all');
+  const [showUnifiedAdd, setShowUnifiedAdd] = React.useState(false);
+  const [collectingId, setCollectingId] = React.useState<string | null>(null);
   const todayIso = getLocalTodayIso();
 
-  const filteredSales = filterByPeriod(snapshot.sales, (s) => s.sale_date, period);
-  const filteredPayments = filterByPeriod(snapshot.payments, (p) => p.payment_date, period);
-  const filteredPurchases = filterByPeriod(snapshot.purchases, (p) => p.purchase_date, period);
-  const filteredExpenses = filterByPeriod(snapshot.expenses, (e) => e.expense_date, period);
+  // Overall financial summary (all time)
+  const overallSummary = calculateFinancialSummary({
+    sales: snapshot.sales,
+    payments: snapshot.payments,
+    purchases: snapshot.purchases,
+    expenses: snapshot.expenses,
+  });
 
-  const summary = calculateFinancialSummary({
-    sales: filteredSales,
-    payments: filteredPayments,
-    purchases: filteredPurchases,
-    expenses: filteredExpenses,
+  // Today's financial summary (daily profit)
+  const todaySales = snapshot.sales.filter((s) => s.sale_date === todayIso);
+  const todayPayments = snapshot.payments.filter((p) => p.payment_date === todayIso);
+  const todayExpenses = snapshot.expenses.filter((e) => e.expense_date === todayIso);
+  const todaySummary = calculateFinancialSummary({
+    sales: todaySales,
+    payments: todayPayments,
+    purchases: snapshot.purchases.filter((p) => p.purchase_date === todayIso),
+    expenses: todayExpenses,
     allPayments: snapshot.payments,
   });
 
-  // Inventory & seats summary
-  const availableAccounts = snapshot.accounts.filter((a) => {
-    const st = deriveAccountStatus(a, todayIso);
-    return st === 'available' || st === 'partially_sold';
-  });
-  const soldOutAccounts = snapshot.accounts.filter((a) => deriveAccountStatus(a, todayIso) === 'sold_out');
-  const remainingSeatsTotal = snapshot.accounts.reduce(
-    (sum, a) => (deriveAccountStatus(a, todayIso) === 'expired' || a.status === 'suspended' ? sum : sum + getRemainingSeats(a)),
-    0
-  );
+  const walletBalances = calculateWalletBalances(snapshot.payments, snapshot.expenses);
 
-  // Expiring soon & expired accounts
-  const expiringAccounts = snapshot.accounts.filter((a) => {
-    if (!a.end_date || a.status === 'suspended') return false;
-    const diff = Math.round(
-      (new Date(`${a.end_date}T00:00:00`).getTime() - new Date(`${todayIso}T00:00:00`).getTime()) /
-        86400000
-    );
-    return diff <= 7;
-  });
+  // Total net profit after operating expenses (ads, etc.) & subscription purchase costs
+  const netProfitTotal: CurrencyMap = emptyCurrencyMap();
+  const dailyNetProfit: CurrencyMap = emptyCurrencyMap();
+  const subscriptionCostTotal: CurrencyMap = emptyCurrencyMap();
 
-  // Mini 7-day sales bar chart (ILS)
-  const last7Days = Array.from({ length: 7 }, (_, idx) => {
-    const d = new Date(Date.now() - (6 - idx) * 86400000).toISOString().slice(0, 10);
-    const total = snapshot.sales
-      .filter((s) => s.status === 'active' && s.sale_date === d && s.currency === 'ILS')
-      .reduce((sum, s) => sum + s.sale_price, 0);
-    return { date: d.slice(5), total };
-  });
-  const maxBar = Math.max(1, ...last7Days.map((d) => d.total));
+  for (const s of snapshot.sales) {
+    if (s.status !== 'active') continue;
+    subscriptionCostTotal[s.currency] = roundMoney(subscriptionCostTotal[s.currency] + s.cost_basis);
+  }
+  for (const c of CURRENCIES) {
+    netProfitTotal[c] = roundMoney(overallSummary.realizedProfit[c] - overallSummary.expensesTotal[c]);
+    dailyNetProfit[c] = roundMoney(todaySummary.realizedProfit[c] - todaySummary.expensesTotal[c]);
+  }
+
+  // Latest transaction / activity date across sales, payments, expenses
+  const allDates = [
+    ...snapshot.sales.map((s) => s.sale_date),
+    ...snapshot.payments.map((p) => p.payment_date),
+    ...snapshot.expenses.map((e) => e.expense_date),
+  ].filter(Boolean);
+  const latestDate = allDates.length > 0 ? allDates.sort().at(-1)! : todayIso;
+
+  // Map customers and active sales -> accounts
+  const customerMap = new Map(snapshot.customers.map((c) => [c.id, c]));
+  const accountMap = new Map(snapshot.accounts.map((a) => [a.id, a]));
+
+  // Active subscriptions (auto-hides expired subscriptions where end_date < todayIso)
+  const activeSubscriptions = snapshot.sales
+    .filter((s) => s.status === 'active')
+    .map((sale) => {
+      const acc = sale.account_id ? accountMap.get(sale.account_id) : undefined;
+      const customer = customerMap.get(sale.customer_id);
+      const endDate = acc?.end_date ?? null;
+      const daysLeft = endDate ? daysBetween(todayIso, endDate) : null;
+      return {
+        sale,
+        account: acc,
+        customer,
+        endDate,
+        daysLeft,
+      };
+    })
+    .filter((item) => {
+      if (item.account?.status === 'suspended') return false;
+      // Automatically remove expired subscriptions from active & expiring lists
+      if (item.daysLeft !== null && item.daysLeft < 0) return false;
+      return true;
+    });
+
+  // Expiring within 2 days (0, 1, or 2 days remaining)
+  const expiringWithin2Days = activeSubscriptions
+    .filter((item) => item.daysLeft !== null && item.daysLeft >= 0 && item.daysLeft <= 2)
+    .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
+
+  // Expiring soon list (within 7 days, auto-removes expired < 0)
+  const expiringSoonList = activeSubscriptions
+    .filter((item) => item.daysLeft !== null && item.daysLeft >= 0 && item.daysLeft <= 7)
+    .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
+
+  // Customers with remaining unpaid balances (debts)
+  const debtorsList = snapshot.sales
+    .filter((s) => s.status === 'active')
+    .map((sale) => ({
+      sale,
+      customer: customerMap.get(sale.customer_id),
+      payStatus: getSalePaymentStatus(sale, snapshot.payments),
+    }))
+    .filter((x) => x.payStatus.remaining > 0)
+    .sort((a, b) => b.payStatus.remaining - a.payStatus.remaining);
+
+  const uniqueDebtorCount = new Set(debtorsList.map((d) => d.sale.customer_id)).size;
+
+  const handleQuickCollect = async (item: (typeof debtorsList)[number]) => {
+    if (collectingId) return;
+    setCollectingId(item.sale.id);
+    try {
+      await dafterRepo.recordPayment({
+        direction: 'incoming',
+        target_type: 'sale',
+        sale_id: item.sale.id,
+        customer_id: item.sale.customer_id,
+        amount: item.payStatus.remaining,
+        currency: item.sale.currency,
+        fx_rate_to_ils: item.sale.fx_rate_to_ils,
+        payment_method: 'bank_transfer',
+        notes: `تحصيل متبقي: ${item.sale.service_name}`,
+      });
+      onNotify?.(
+        `تم تحصيل ${formatCurrency(item.payStatus.remaining, item.sale.currency)} وإضافتها لمحفظة البنك.`,
+        'success'
+      );
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'تعذر تسجيل التحصيل.', 'error');
+    } finally {
+      setCollectingId(null);
+    }
+  };
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">لوحة التحكم</h1>
-          <p className="page-sub">ملخص الوضع المالي والتشغيلي الفعلي لمتجر MOJITAL</p>
+          <p className="page-sub">
+            اليوم: <strong className="num">{todayIso}</strong> • آخر حركة مالية بتاريخ:{' '}
+            <strong className="num">{latestDate}</strong>
+          </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <div className="tabs" style={{ margin: 0 }}>
-            {(
-              [
-                ['all', 'الكل'],
-                ['today', 'اليوم'],
-                ['7d', '7 أيام'],
-                ['30d', '30 يوماً'],
-                ['month', 'هذا الشهر'],
-              ] as Array<[PeriodKey, string]>
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`tab-btn ${period === key ? 'active' : ''}`}
-                onClick={() => setPeriod(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="btn btn-primary" onClick={onOpenQuickSale}>
-            <Plus size={16} /> تسجيل بيع سريع
+          <button type="button" className="btn btn-primary" onClick={() => setShowUnifiedAdd(true)}>
+            <Plus size={16} /> إضافة عميل واشتراك
           </button>
         </div>
       </div>
 
-      {/* Primary Financial KPIs — Strictly Separated */}
+      {/* Primary KPI Grid — All Linked Automatically */}
       <div className="kpi-grid">
         <div className="kpi-card accent">
-          <div className="kpi-label">إجمالي المبيعات (والإيراد المسجل)</div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={summary.salesTotal} />
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Wallet size={14} /> الرصيد الكلي
           </div>
-          <div className="kpi-sub">عمليات نشطة: {filteredSales.filter((s) => s.status === 'active').length}</div>
+          <div className="kpi-value">
+            <CurrencyBreakdown map={overallSummary.netCashFlow} />
+          </div>
+          <div className="kpi-sub">
+            آخر تاريخ: <span className="num">{latestDate}</span> • محفظة البنك:{' '}
+            <CurrencyBreakdown map={walletBalances.bank_transfer} />
+          </div>
         </div>
 
         <div className="kpi-card accent">
-          <div className="kpi-label">الأرباح المحققة فعلياً (المحصّلة)</div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={summary.realizedProfit} />
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <TrendingUp size={14} /> الربح الإجمالي الصافي
           </div>
-          <div className="kpi-sub">تُحتسب بنسبة التحصيل الفعلي فقط</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">الأرباح المتوقعة (منفصلة)</div>
           <div className="kpi-value">
-            <CurrencyBreakdown map={summary.expectedProfit} />
-          </div>
-          <div className="kpi-sub">سعر البيع − التكلفة قبل التحصيل الكامل</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">التدفق المالي الصافي (الرصيد الإجمالي)</div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={summary.netCashFlow} />
+            <CurrencyBreakdown map={netProfitTotal} />
           </div>
           <div className="kpi-sub">
-            مكافئ شيكل موثّق: <span className="num">{formatCurrency(summary.ilsEquivalent.netBalance, 'ILS')}</span>
+            ربح الاشتراكات قبل الإعلانات: <CurrencyBreakdown map={overallSummary.realizedProfit} />
           </div>
-        </div>
-
-        <div className="kpi-card warn">
-          <div className="kpi-label">ديون العملاء المستحقة</div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={summary.customerDebts} />
-          </div>
-          <div className="kpi-sub">
-            <button type="button" className="btn btn-sm" onClick={() => onNavigate('finance')}>
-              تحصيل الديون
-            </button>
-          </div>
-        </div>
-
-        <div className="kpi-card danger">
-          <div className="kpi-label">مستحقات الموردين</div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={summary.supplierPayables} />
-          </div>
-          <div className="kpi-sub">التزامات مشتريات غير مسددة بالكامل</div>
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-label">المصروفات التشغيلية</div>
-          <div className="kpi-value">
-            <CurrencyBreakdown map={summary.expensesTotal} />
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={14} /> الربح اليومي ({todayIso})
           </div>
-          <div className="kpi-sub">منفصلة عن تكلفة شراء المخزون</div>
+          <div className="kpi-value">
+            <CurrencyBreakdown map={dailyNetProfit} />
+          </div>
+          <div className="kpi-sub">
+            مبيعات اليوم: <CurrencyBreakdown map={todaySummary.salesTotal} />
+          </div>
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-label">الحسابات والمقاعد المتاحة</div>
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Receipt size={14} /> التكاليف والإعلانات
+          </div>
           <div className="kpi-value">
-            <span className="num">{availableAccounts.length}</span> حساب متاح
+            <CurrencyBreakdown map={overallSummary.expensesTotal} />
           </div>
           <div className="kpi-sub">
-            مباعة بالكامل: {soldOutAccounts.length} • مقاعد متبقية: {remainingSeatsTotal}
+            إعلانات ومصاريف • تكلفة شراء الاشتراكات: <CurrencyBreakdown map={subscriptionCostTotal} />
+          </div>
+        </div>
+
+        <div className="kpi-card" style={{ cursor: 'pointer' }} onClick={() => onNavigate('customers')}>
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Users size={14} /> إجمالي العملاء
+          </div>
+          <div className="kpi-value">
+            <span className="num">{snapshot.customers.length}</span> عميل
+          </div>
+          <div className="kpi-sub">اضغط لعرض قائمة العملاء الكاملة</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <CheckCircle2 size={14} /> الاشتراكات النشطة
+          </div>
+          <div className="kpi-value">
+            <span className="num">{activeSubscriptions.length}</span> اشتراك نشط
+          </div>
+          <div className="kpi-sub">تُحذف المنتهية تلقائياً من القائمة النشطة</div>
+        </div>
+
+        <div className={`kpi-card ${expiringWithin2Days.length > 0 ? 'danger' : ''}`}>
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Clock size={14} /> تنتهي خلال يومين
+          </div>
+          <div className="kpi-value">
+            <span className="num">{expiringWithin2Days.length}</span> اشتراك
+          </div>
+          <div className="kpi-sub">تنتهي اليوم أو خلال يومين (تُزال تلقائياً بعد الانتهاء)</div>
+        </div>
+
+        <div className={`kpi-card ${debtorsList.length > 0 ? 'warn' : ''}`}>
+          <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <AlertCircle size={14} /> أشخاص عليهم دفعات
+          </div>
+          <div className="kpi-value">
+            <CurrencyBreakdown map={overallSummary.customerDebts} />
+          </div>
+          <div className="kpi-sub">
+            عدد الأشخاص: <strong className="num">{uniqueDebtorCount}</strong>
           </div>
         </div>
       </div>
 
-      {summary.ilsEquivalent.unconvertedCurrencies.length > 0 ? (
-        <div className="alert-box alert-info">
-          توجد معاملات بعملات ({summary.ilsEquivalent.unconvertedCurrencies.join('، ')}) بدون سعر صرف مسجل؛ لذلك
-          تُعرض منفصلة بحسب عملتها دون خلط حسابي مع الشيكل.
-        </div>
-      ) : null}
-
+      {/* Actionable Tables: Expiring Soon (with Phone + WhatsApp) & Unpaid Balances */}
       <div className="grid-2">
-        {/* 7-day Trend Chart */}
+        {/* Expiring Within Days (auto-excludes expired) */}
         <div className="panel">
           <div className="panel-header">
             <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <TrendingUp size={16} /> اتجاه المبيعات (آخر 7 أيام — ILS)
+              <Clock size={16} /> اشتراكات تنتهي خلال أيام ({expiringSoonList.length})
             </h2>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>تُزال المنتهية تلقائياً</span>
           </div>
-          <div className="panel-body">
-            <svg viewBox="0 0 360 120" style={{ width: '100%', height: 135 }} role="img" aria-label="رسم بياني لمبيعات آخر 7 أيام">
-              <defs>
-                <linearGradient id="mojitalGoldBar" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FCE38A" />
-                  <stop offset="55%" stopColor="#E0A82E" />
-                  <stop offset="100%" stopColor="#9A660D" />
-                </linearGradient>
-              </defs>
-              {last7Days.map((d, idx) => {
-                const barH = Math.max(5, Math.round((d.total / maxBar) * 78));
-                const x = 14 + idx * 50;
-                const y = 92 - barH;
-                return (
-                  <g key={d.date}>
-                    <rect x={x} y={y} width={30} height={barH} rx={6} fill="url(#mojitalGoldBar)" opacity={d.total > 0 ? 0.96 : 0.22} />
-                    <text x={x + 15} y={110} textAnchor="middle" fontSize="10" fill="#8FA3B8">
-                      {d.date}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-        </div>
-
-        {/* Expiring & Expired Subscriptions */}
-        <div className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <AlertCircle size={16} /> اشتراكات قريبة من الانتهاء أو منتهية ({expiringAccounts.length})
-            </h2>
-            <button type="button" className="btn btn-sm" onClick={() => onNavigate('accounts')}>
-              إدارة الحسابات
-            </button>
-          </div>
-          <div className="panel-body">
-            {expiringAccounts.length === 0 ? (
-              <EmptyState title="لا توجد اشتراكات حرجة" description="جميع الحسابات المسجلة ضمن فترة الصلاحية." />
+          <div className="panel-body" style={{ padding: 0 }}>
+            {expiringSoonList.length === 0 ? (
+              <EmptyState
+                title="لا توجد اشتراكات قريبة من الانتهاء"
+                description="كل الاشتراكات النشطة أمامها أكثر من 7 أيام، والمنتهية أُزيلت تلقائياً."
+              />
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>المنصة</th>
-                      <th>تاريخ الانتهاء</th>
-                      <th>الحالة</th>
+                      <th>المشترك / الرقم</th>
+                      <th>الاشتراك</th>
+                      <th>المتبقي</th>
+                      <th>تواصل</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {expiringAccounts.slice(0, 6).map((acc) => {
-                      const isExpired = acc.end_date! < todayIso;
+                    {expiringSoonList.map((item) => {
+                      const days = item.daysLeft ?? 0;
+                      const isUrgent = days <= 2;
+                      const phoneDisplay = item.customer?.phone || '—';
+                      const waUrl = item.customer?.normalized_phone
+                        ? buildWhatsAppUrl(
+                            item.customer.normalized_phone,
+                            `مرحباً، نود تذكيركم بأن اشتراككم (${item.sale.service_name}) ينتهي بتاريخ ${item.endDate}. هل ترغبون بتجديد الاشتراك؟`
+                          )
+                        : null;
                       return (
-                        <tr key={acc.id}>
+                        <tr key={item.sale.id}>
                           <td>
-                            <strong>{acc.platform}</strong> — {acc.product_type}
+                            <button
+                              type="button"
+                              style={{
+                                background: 'none',
+                                border: 0,
+                                padding: 0,
+                                color: 'inherit',
+                                cursor: 'pointer',
+                                textAlign: 'right',
+                              }}
+                              onClick={() => item.customer && onOpenCustomer?.(item.customer.id)}
+                            >
+                              <strong>{item.customer?.name ?? 'عميل'}</strong>
+                            </button>
+                            <div className="ltr" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {phoneDisplay}
+                            </div>
                           </td>
-                          <td className="num">{acc.end_date}</td>
                           <td>
-                            <span className={`badge ${isExpired ? 'badge-danger' : 'badge-warn'}`}>
-                              {isExpired ? 'منتهي' : 'قريب الانتهاء'}
+                            <div>{item.sale.service_name}</div>
+                            <div className="num" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              ينتهي: {item.endDate}
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`badge ${isUrgent ? 'badge-danger' : 'badge-warn'}`}>
+                              {days === 0 ? 'ينتهي اليوم' : days === 1 ? 'متبقي يوم' : `متبقي ${days} أيام`}
                             </span>
+                          </td>
+                          <td>
+                            {waUrl ? (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-sm btn-primary"
+                                style={{ textDecoration: 'none' }}
+                              >
+                                <MessageSquare size={13} /> واتساب
+                              </a>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* People With Remaining Payments / Debts */}
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <AlertCircle size={16} /> الأشخاص الذين عليهم دفعات ({debtorsList.length})
+            </h2>
+            <button type="button" className="btn btn-sm" onClick={() => onNavigate('finance')}>
+              المالية
+            </button>
+          </div>
+          <div className="panel-body" style={{ padding: 0 }}>
+            {debtorsList.length === 0 ? (
+              <EmptyState
+                title="لا توجد دفعات متبقية على العملاء"
+                description="جميع الاشتراكات المسجلة مسددة بالكامل."
+              />
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>العميل / الرقم</th>
+                      <th>المتبقي</th>
+                      <th>إجراء سريع</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {debtorsList.map((item) => {
+                      const waUrl = item.customer?.normalized_phone
+                        ? buildWhatsAppUrl(
+                            item.customer.normalized_phone,
+                            `مرحباً، نود تذكيركم بوجود رصيد متبقٍ بقيمة ${formatCurrency(item.payStatus.remaining, item.sale.currency)} لاشتراك (${item.sale.service_name}).`
+                          )
+                        : null;
+                      return (
+                        <tr key={item.sale.id}>
+                          <td>
+                            <strong>{item.customer?.name ?? 'عميل'}</strong>
+                            <div className="ltr" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {item.customer?.phone || '—'}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {item.sale.service_name}
+                            </div>
+                          </td>
+                          <td className="num" style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                            {formatCurrency(item.payStatus.remaining, item.sale.currency)}
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                disabled={collectingId === item.sale.id}
+                                onClick={() => void handleQuickCollect(item)}
+                              >
+                                {collectingId === item.sale.id ? '...' : 'تحصيل'}
+                              </button>
+                              {waUrl ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-sm"
+                                  style={{ textDecoration: 'none' }}
+                                >
+                                  <MessageSquare size={13} />
+                                </a>
+                              ) : null}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -275,46 +460,13 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Recent Activity */}
-      <div className="panel">
-        <div className="panel-header">
-          <h2 className="panel-title">أحدث النشاطات</h2>
-          <button type="button" className="btn btn-sm" onClick={() => onNavigate('settings')}>
-            السجل الكامل
-          </button>
-        </div>
-        <div className="panel-body">
-          {snapshot.activityLogs.length === 0 ? (
-            <EmptyState
-              title="لا توجد عمليات مسجلة بعد"
-              description="ابدأ بإضافة حساب رقمي أو تسجيل أول عملية بيع ليظهر سجل النشاط هنا."
-            />
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>العملية</th>
-                    <th>النوع</th>
-                    <th>التوقيت</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {snapshot.activityLogs.slice(0, 6).map((log) => (
-                    <tr key={log.id}>
-                      <td>{log.summary}</td>
-                      <td>
-                        <span className="badge badge-neutral">{ENTITY_TYPE_LABELS[log.entity_type] ?? log.entity_type}</span>
-                      </td>
-                      <td className="num">{log.created_at.slice(0, 16).replace('T', ' ')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
+      {showUnifiedAdd ? (
+        <AddCustomerSubscriptionModal
+          snapshot={snapshot}
+          onClose={() => setShowUnifiedAdd(false)}
+          onNotify={(msg, type) => onNotify?.(msg, type)}
+        />
+      ) : null}
     </div>
   );
 }

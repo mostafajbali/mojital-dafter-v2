@@ -448,11 +448,11 @@ export function App() {
             <DashboardView
               snapshot={snapshot}
               onNavigate={navigate}
-              onOpenQuickSale={() => {
-                setPreselectedAcc(null);
-                setRoute('sales');
-                setQuickSaleModal(true);
+              onOpenCustomer={(custId) => {
+                setSelectedCustomerId(custId);
+                navigate('customers');
               }}
+              onNotify={showToast}
             />
           ) : null}
 
