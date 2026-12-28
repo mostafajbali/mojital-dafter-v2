@@ -17,6 +17,7 @@ export function AccountsView({
 }) {
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [kindFilter, setKindFilter] = React.useState<string>('all');
+  const [sortBy, setSortBy] = React.useState<'added_desc' | 'expiry_asc' | 'expiry_desc' | 'added_asc'>('added_desc');
   const [showAdd, setShowAdd] = React.useState(false);
   const [selectedAcc, setSelectedAcc] = React.useState<DigitalAccount | null>(null);
   const [revealedPwd, setRevealedPwd] = React.useState<string | null>(null);
@@ -49,12 +50,34 @@ export function AccountsView({
   const supplierMap = new Map(snapshot.suppliers.map((s) => [s.id, s.platform_name]));
   const customerMap = new Map(snapshot.customers.map((c) => [c.id, c.name]));
 
-  const filtered = snapshot.accounts.filter((a) => {
-    const st = deriveAccountStatus(a, todayIso);
-    if (statusFilter !== 'all' && st !== statusFilter) return false;
-    if (kindFilter !== 'all' && a.account_kind !== kindFilter) return false;
-    return true;
-  });
+  const filtered = snapshot.accounts
+    .filter((a) => {
+      const st = deriveAccountStatus(a, todayIso);
+      if (statusFilter !== 'all' && st !== statusFilter) return false;
+      if (kindFilter !== 'all' && a.account_kind !== kindFilter) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'expiry_asc') {
+        const endA = a.end_date || '9999-12-31';
+        const endB = b.end_date || '9999-12-31';
+        return endA.localeCompare(endB) || b.purchase_date.localeCompare(a.purchase_date);
+      }
+      if (sortBy === 'expiry_desc') {
+        const endA = a.end_date || '0000-01-01';
+        const endB = b.end_date || '0000-01-01';
+        return endB.localeCompare(endA) || b.purchase_date.localeCompare(a.purchase_date);
+      }
+      if (sortBy === 'added_asc') {
+        return a.purchase_date.localeCompare(b.purchase_date) || a.created_at.localeCompare(b.created_at);
+      }
+      // added_desc (default: newest added first, then soonest expiry)
+      return (
+        b.purchase_date.localeCompare(a.purchase_date) ||
+        b.created_at.localeCompare(a.created_at) ||
+        (a.end_date || '9999-12-31').localeCompare(b.end_date || '9999-12-31')
+      );
+    });
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,11 +173,22 @@ export function AccountsView({
           aria-label="تصفية حسب نوع الحساب"
           value={kindFilter}
           onChange={(e) => setKindFilter(e.target.value)}
-          style={{ borderRadius: 6, border: '1px solid var(--border-color)', padding: '4px 10px' }}
+          style={{ borderRadius: 6, border: '1px solid var(--border-color)', padding: '6px 10px', background: 'var(--bg-surface-solid)', color: 'var(--text-primary)' }}
         >
           <option value="all">كل الأنواع</option>
           <option value="personal">شخصي كامل</option>
           <option value="shared">مشترك / موزع</option>
+        </select>
+        <select
+          aria-label="ترتيب الحسابات"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          style={{ borderRadius: 6, border: '1px solid var(--border-strong)', padding: '6px 10px', background: 'var(--bg-surface-solid)', color: 'var(--text-primary)' }}
+        >
+          <option value="added_desc">ترتيب: الأحدث إضافة</option>
+          <option value="expiry_asc">ترتيب: الأقرب انتهاءً</option>
+          <option value="expiry_desc">ترتيب: الأبعد انتهاءً</option>
+          <option value="added_asc">ترتيب: الأقدم إضافة</option>
         </select>
       </div>
 
@@ -179,7 +213,7 @@ export function AccountsView({
                     <th>النوع</th>
                     <th>المقاعد</th>
                     <th>التكلفة</th>
-                    <th>الانتهاء</th>
+                    <th>تاريخ الإضافة / الانتهاء</th>
                     <th>الحالة</th>
                     <th>إجراءات</th>
                   </tr>
@@ -208,7 +242,10 @@ export function AccountsView({
                           </div>
                         </td>
                         <td className="num">{formatCurrency(acc.purchase_cost, acc.currency)}</td>
-                        <td className="num">{acc.end_date || '—'}</td>
+                        <td className="num">
+                          <div style={{ fontSize: 12 }}>إضافة: {acc.purchase_date}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>انتهاء: {acc.end_date || '—'}</div>
+                        </td>
                         <td>
                           <span className={`badge ${badgeClass(st)}`}>{ACCOUNT_STATUS_LABELS[st]}</span>
                         </td>

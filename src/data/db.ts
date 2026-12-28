@@ -180,18 +180,33 @@ export async function createDafterDb(dbName = 'mojital_dafter_v1'): Promise<Daft
         b.created_at.localeCompare(a.created_at)
       );
 
+      const byDateDesc = (primaryA: string, primaryB: string, fallbackA: string, fallbackB: string) =>
+        primaryB.localeCompare(primaryA) || fallbackB.localeCompare(fallbackA);
+
       return {
-        suppliers,
-        customers,
-        accounts,
-        accountHistory,
-        purchases,
-        sales,
-        payments,
-        expenses,
-        invoices,
+        suppliers: [...suppliers].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        customers: [...customers].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        accounts: [...accounts].sort((a, b) =>
+          byDateDesc(a.purchase_date, b.purchase_date, a.created_at, b.created_at)
+        ),
+        accountHistory: [...accountHistory].sort((a, b) => b.changed_at.localeCompare(a.changed_at)),
+        purchases: [...purchases].sort((a, b) =>
+          byDateDesc(a.purchase_date, b.purchase_date, a.created_at, b.created_at)
+        ),
+        sales: [...sales].sort((a, b) =>
+          byDateDesc(a.sale_date, b.sale_date, a.created_at, b.created_at)
+        ),
+        payments: [...payments].sort((a, b) =>
+          byDateDesc(a.payment_date, b.payment_date, a.created_at, b.created_at)
+        ),
+        expenses: [...expenses].sort((a, b) =>
+          byDateDesc(a.expense_date, b.expense_date, a.created_at, b.created_at)
+        ),
+        invoices: [...invoices].sort((a, b) =>
+          byDateDesc(a.issued_date, b.issued_date, a.created_at, b.created_at)
+        ),
         notifications: sortedNotifications,
-        activityLogs: activityLogs.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        activityLogs: [...activityLogs].sort((a, b) => b.created_at.localeCompare(a.created_at)),
       };
     },
     async restoreSnapshot(snapshot: StoreSnapshot): Promise<void> {
