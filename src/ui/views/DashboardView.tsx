@@ -10,9 +10,13 @@ import {
   CheckCircle2,
   Receipt,
   Sparkles,
+  Clapperboard,
+  Megaphone,
+  KeyRound,
 } from 'lucide-react';
 import type { CurrencyMap, StoreSnapshot } from '../../domain/types';
 import {
+  calculateDepartmentBreakdown,
   calculateFinancialSummary,
   calculateWalletBalances,
   CURRENCIES,
@@ -73,6 +77,7 @@ export function DashboardView({
   });
 
   const walletBalances = calculateWalletBalances(snapshot.payments, snapshot.expenses);
+  const deptBreakdown = calculateDepartmentBreakdown(snapshot.sales, snapshot.payments);
 
   // Total net profit after operating expenses (ads, etc.) & subscription purchase costs
   const netProfitTotal: CurrencyMap = emptyCurrencyMap();
@@ -102,7 +107,7 @@ export function DashboardView({
 
   // Active subscriptions (auto-hides expired subscriptions where end_date < todayIso)
   const activeSubscriptions = snapshot.sales
-    .filter((s) => s.status === 'active')
+    .filter((s) => s.status === 'active' && (!s.department || s.department === 'subscriptions'))
     .map((sale) => {
       const acc = sale.account_id ? accountMap.get(sale.account_id) : undefined;
       const customer = customerMap.get(sale.customer_id);
@@ -280,6 +285,102 @@ export function DashboardView({
           <div className="kpi-sub">
             عدد الأشخاص: <strong className="num">{uniqueDebtorCount}</strong>
           </div>
+        </div>
+      </div>
+
+      {/* Department Breakdown Card (Subscriptions vs Media vs Digital Marketing) */}
+      <div className="panel" style={{ marginBottom: 16 }}>
+        <div className="panel-header">
+          <h2 className="panel-title">تفصيل المبيعات والأرباح حسب القسم</h2>
+        </div>
+        <div
+          className="panel-body"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: 12,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => onNavigate('accounts')}
+            style={{
+              textAlign: 'right',
+              padding: 14,
+              borderRadius: 12,
+              border: '1px solid var(--border-color)',
+              background: 'rgba(224, 168, 46, 0.06)',
+              color: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <KeyRound size={15} /> الاشتراكات الرقمية
+              </strong>
+              <span className="badge badge-neutral">{deptBreakdown.subscriptions.count} عملية</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              المبيعات: <CurrencyBreakdown map={deptBreakdown.subscriptions.salesTotal} />
+            </div>
+            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
+              الربح المحصّل: <CurrencyBreakdown map={deptBreakdown.subscriptions.realizedProfit} />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('media')}
+            style={{
+              textAlign: 'right',
+              padding: 14,
+              borderRadius: 12,
+              border: '1px solid var(--border-color)',
+              background: 'rgba(224, 168, 46, 0.06)',
+              color: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Clapperboard size={15} /> التصوير والمونتاج
+              </strong>
+              <span className="badge badge-neutral">{deptBreakdown.media.count} مشروع</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              المبيعات: <CurrencyBreakdown map={deptBreakdown.media.salesTotal} />
+            </div>
+            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
+              الربح المحصّل: <CurrencyBreakdown map={deptBreakdown.media.realizedProfit} />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('marketing')}
+            style={{
+              textAlign: 'right',
+              padding: 14,
+              borderRadius: 12,
+              border: '1px solid var(--border-color)',
+              background: 'rgba(224, 168, 46, 0.06)',
+              color: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Megaphone size={15} /> التسويق الرقمي
+              </strong>
+              <span className="badge badge-neutral">{deptBreakdown.marketing.count} حملة</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              المبيعات: <CurrencyBreakdown map={deptBreakdown.marketing.salesTotal} />
+            </div>
+            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
+              الأتعاب والربح: <CurrencyBreakdown map={deptBreakdown.marketing.realizedProfit} />
+            </div>
+          </button>
         </div>
       </div>
 

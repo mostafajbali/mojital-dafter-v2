@@ -22,6 +22,27 @@ export type AccountStatus =
   | 'suspended';
 
 export type SaleSourceType = 'inventory' | 'on_demand_purchase';
+export type SaleDepartment = 'subscriptions' | 'media' | 'marketing';
+export type MediaStage = 'planning' | 'filmed' | 'editing' | 'delivered';
+export type MarketingStage = 'setup' | 'active' | 'paused' | 'completed';
+
+export interface SaleDepartmentMeta {
+  // Media (Photography & Editing)
+  project_type?: string;
+  media_stage?: MediaStage;
+  delivery_date?: string;
+  files_url?: string;
+  // Digital Marketing
+  marketing_platform?: string;
+  service_kind?: string;
+  marketing_stage?: MarketingStage;
+  start_date?: string;
+  end_date?: string;
+  ad_budget?: number;
+  agency_fee?: number;
+  campaign_results?: string;
+}
+
 export type SaleStatus = 'active' | 'reversed';
 export type PaymentStatus = 'paid' | 'partial' | 'unpaid';
 export type PurchasePurpose = 'stock' | 'customer_order';
@@ -139,6 +160,8 @@ export interface Sale {
   customer_id: string;
   account_id: string | null;
   source_type: SaleSourceType;
+  department?: SaleDepartment;
+  meta?: SaleDepartmentMeta;
   service_name: string;
   seats_sold: number;
   sale_price: number;

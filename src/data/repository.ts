@@ -17,6 +17,8 @@ import type {
   Purchase,
   PurchasePurpose,
   Sale,
+  SaleDepartment,
+  SaleDepartmentMeta,
   SaleSourceType,
   StoreSnapshot,
   Supplier,
@@ -717,6 +719,8 @@ export class DafterRepository {
     customer_id: string;
     account_id: string | null;
     source_type: SaleSourceType;
+    department?: SaleDepartment;
+    meta?: SaleDepartmentMeta;
     service_name: string;
     seats_sold: number;
     sale_price: number;
@@ -779,6 +783,8 @@ export class DafterRepository {
       customer_id: input.customer_id,
       account_id: input.account_id,
       source_type: input.source_type,
+      department: input.department ?? 'subscriptions',
+      meta: input.meta ?? {},
       service_name: input.service_name.trim(),
       seats_sold: Math.max(1, Math.floor(input.seats_sold)),
       sale_price: salePrice,
@@ -829,6 +835,31 @@ export class DafterRepository {
     this.broadcastLocalChange();
     void this.syncNow();
     return sale;
+  }
+
+  async updateSaleMeta(
+    saleId: string,
+    patch: Partial<SaleDepartmentMeta>,
+    summaryText?: string
+  ): Promise<Sale> {
+    const existing = await this.db.getById<Sale>('sales', saleId);
+    if (!existing) throw new Error('العملية غير موجودة.');
+    const updated: Sale = {
+      ...existing,
+      meta: { ...(existing.meta ?? {}), ...patch },
+      version: existing.version + 1,
+      updated_at: nowIso(),
+    };
+    await this.saveAndQueue('sales', 'sale', updated, existing.version);
+    await this.logActivity(
+      'update',
+      'sale',
+      updated.id,
+      summaryText || `تحديث حالة المشروع/الحملة: ${updated.service_name}`
+    );
+    this.broadcastLocalChange();
+    void this.syncNow();
+    return updated;
   }
 
   /**

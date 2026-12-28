@@ -8,6 +8,7 @@ import type {
   PaymentStatus,
   Purchase,
   Sale,
+  SaleDepartment,
 } from './types';
 
 export const CURRENCIES: readonly Currency[] = ['ILS', 'USD', 'USDT'] as const;
@@ -264,6 +265,61 @@ export function calculateWalletBalances(
   }
 
   return wallets;
+}
+
+export const DEPARTMENT_LABELS: Record<SaleDepartment, string> = {
+  subscriptions: 'الاشتراكات الرقمية',
+  media: 'التصوير والمونتاج',
+  marketing: 'التسويق الرقمي',
+};
+
+export interface DepartmentMetrics {
+  count: number;
+  salesTotal: CurrencyMap;
+  realizedProfit: CurrencyMap;
+  remainingDebt: CurrencyMap;
+}
+
+export function calculateDepartmentBreakdown(
+  sales: Sale[],
+  payments: Payment[]
+): Record<SaleDepartment, DepartmentMetrics> {
+  const result: Record<SaleDepartment, DepartmentMetrics> = {
+    subscriptions: {
+      count: 0,
+      salesTotal: emptyCurrencyMap(),
+      realizedProfit: emptyCurrencyMap(),
+      remainingDebt: emptyCurrencyMap(),
+    },
+    media: {
+      count: 0,
+      salesTotal: emptyCurrencyMap(),
+      realizedProfit: emptyCurrencyMap(),
+      remainingDebt: emptyCurrencyMap(),
+    },
+    marketing: {
+      count: 0,
+      salesTotal: emptyCurrencyMap(),
+      realizedProfit: emptyCurrencyMap(),
+      remainingDebt: emptyCurrencyMap(),
+    },
+  };
+
+  for (const sale of sales) {
+    if (sale.status !== 'active') continue;
+    const dept: SaleDepartment =
+      sale.department === 'media' || sale.department === 'marketing' ? sale.department : 'subscriptions';
+    const bucket = result[dept];
+    const payStatus = getSalePaymentStatus(sale, payments);
+    const realized = computeSaleRealizedProfit(sale, payments);
+
+    bucket.count += 1;
+    bucket.salesTotal[sale.currency] = roundMoney(bucket.salesTotal[sale.currency] + sale.sale_price);
+    bucket.realizedProfit[sale.currency] = roundMoney(bucket.realizedProfit[sale.currency] + realized);
+    bucket.remainingDebt[sale.currency] = roundMoney(bucket.remainingDebt[sale.currency] + payStatus.remaining);
+  }
+
+  return result;
 }
 
 export const ENTITY_TYPE_LABELS: Record<string, string> = {
