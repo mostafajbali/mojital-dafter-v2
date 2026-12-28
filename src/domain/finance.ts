@@ -271,6 +271,7 @@ export const DEPARTMENT_LABELS: Record<SaleDepartment, string> = {
   subscriptions: 'الاشتراكات الرقمية',
   media: 'التصوير والمونتاج',
   marketing: 'التسويق الرقمي',
+  software: 'الخدمات البرمجية',
 };
 
 export interface DepartmentMetrics {
@@ -303,12 +304,20 @@ export function calculateDepartmentBreakdown(
       realizedProfit: emptyCurrencyMap(),
       remainingDebt: emptyCurrencyMap(),
     },
+    software: {
+      count: 0,
+      salesTotal: emptyCurrencyMap(),
+      realizedProfit: emptyCurrencyMap(),
+      remainingDebt: emptyCurrencyMap(),
+    },
   };
 
   for (const sale of sales) {
     if (sale.status !== 'active') continue;
     const dept: SaleDepartment =
-      sale.department === 'media' || sale.department === 'marketing' ? sale.department : 'subscriptions';
+      sale.department === 'media' || sale.department === 'marketing' || sale.department === 'software'
+        ? sale.department
+        : 'subscriptions';
     const bucket = result[dept];
     const payStatus = getSalePaymentStatus(sale, payments);
     const realized = computeSaleRealizedProfit(sale, payments);

@@ -13,6 +13,7 @@ import {
   Clapperboard,
   Megaphone,
   KeyRound,
+  Code2,
 } from 'lucide-react';
 import type { CurrencyMap, StoreSnapshot } from '../../domain/types';
 import {
@@ -379,6 +380,33 @@ export function DashboardView({
             </div>
             <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
               الأتعاب والربح: <CurrencyBreakdown map={deptBreakdown.marketing.realizedProfit} />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('software')}
+            style={{
+              textAlign: 'right',
+              padding: 14,
+              borderRadius: 12,
+              border: '1px solid var(--border-color)',
+              background: 'rgba(224, 168, 46, 0.06)',
+              color: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Code2 size={15} /> الخدمات البرمجية
+              </strong>
+              <span className="badge badge-neutral">{deptBreakdown.software.count} مشروع</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              المبيعات: <CurrencyBreakdown map={deptBreakdown.software.salesTotal} />
+            </div>
+            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--success)', fontWeight: 700 }}>
+              الربح المحصّل: <CurrencyBreakdown map={deptBreakdown.software.realizedProfit} />
             </div>
           </button>
         </div>

@@ -1,7 +1,7 @@
 // MOJITAL DAFTER Service Worker — Offline-First App Shell, Asset Cache & Web Push Notifications
 // IMPORTANT: Never touches or clears IndexedDB user data during updates.
 
-const CACHE_NAME = 'mojital-dafter-shell-v13';
+const CACHE_NAME = 'mojital-dafter-shell-v14';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/brand/mojital-logo-badge.jpg'];
 
 self.addEventListener('install', (event) => {

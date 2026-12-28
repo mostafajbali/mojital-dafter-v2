@@ -22,9 +22,10 @@ export type AccountStatus =
   | 'suspended';
 
 export type SaleSourceType = 'inventory' | 'on_demand_purchase';
-export type SaleDepartment = 'subscriptions' | 'media' | 'marketing';
+export type SaleDepartment = 'subscriptions' | 'media' | 'marketing' | 'software';
 export type MediaStage = 'planning' | 'filmed' | 'editing' | 'delivered';
 export type MarketingStage = 'setup' | 'active' | 'paused' | 'completed';
+export type SoftwareStage = 'analysis' | 'development' | 'testing' | 'delivered' | 'maintenance';
 
 export interface SaleDepartmentMeta {
   // Media (Photography & Editing)
@@ -41,6 +42,11 @@ export interface SaleDepartmentMeta {
   ad_budget?: number;
   agency_fee?: number;
   campaign_results?: string;
+  // Software Services
+  software_type?: string;
+  software_stage?: SoftwareStage;
+  repo_url?: string;
+  live_url?: string;
 }
 
 export type SaleStatus = 'active' | 'reversed';

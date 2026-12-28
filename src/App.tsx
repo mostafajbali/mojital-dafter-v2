@@ -20,6 +20,7 @@ import {
   Moon,
   Clapperboard,
   Megaphone,
+  Code2,
 } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import type { DigitalAccount, StoreSnapshot, SyncConflict, SyncStatus } from './domain/types';
@@ -39,8 +40,9 @@ import { ReportsView } from './ui/views/ReportsView';
 import { SettingsAndAuditView } from './ui/views/SettingsAndAuditView';
 import { MediaProductionView } from './ui/views/MediaProductionView';
 import { DigitalMarketingView } from './ui/views/DigitalMarketingView';
+import { SoftwareServicesView } from './ui/views/SoftwareServicesView';
 
-type RouteKey = 'dashboard' | 'accounts' | 'sales' | 'media' | 'marketing' | 'customers' | 'suppliers' | 'finance' | 'reports' | 'settings';
+type RouteKey = 'dashboard' | 'accounts' | 'sales' | 'media' | 'marketing' | 'software' | 'customers' | 'suppliers' | 'finance' | 'reports' | 'settings';
 type ThemeKey = 'obsidian-gold' | 'ledger-light';
 
 const THEME_STORAGE_KEY = 'mojital_dafter_theme';
@@ -304,12 +306,15 @@ export function App() {
           </div>
 
           <div>
-            <div className="nav-group-label">الخدمات الإبداعية والتسويق</div>
+            <div className="nav-group-label">أقسام خدمات موجيتال</div>
             <button type="button" className={`nav-item ${route === 'media' ? 'active' : ''}`} onClick={() => navigate('media')}>
               <Clapperboard size={17} /> التصوير والمونتاج
             </button>
             <button type="button" className={`nav-item ${route === 'marketing' ? 'active' : ''}`} onClick={() => navigate('marketing')}>
               <Megaphone size={17} /> التسويق الرقمي
+            </button>
+            <button type="button" className={`nav-item ${route === 'software' ? 'active' : ''}`} onClick={() => navigate('software')}>
+              <Code2 size={17} /> الخدمات البرمجية
             </button>
           </div>
 
@@ -488,6 +493,7 @@ export function App() {
 
           {route === 'media' ? <MediaProductionView snapshot={snapshot} onNotify={showToast} /> : null}
           {route === 'marketing' ? <DigitalMarketingView snapshot={snapshot} onNotify={showToast} /> : null}
+          {route === 'software' ? <SoftwareServicesView snapshot={snapshot} onNotify={showToast} /> : null}
           {route === 'customers' ? (
             <CustomersView
               snapshot={snapshot}
