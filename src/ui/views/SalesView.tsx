@@ -92,13 +92,13 @@ export function SalesView({
     try {
       let resolvedCustomerId = customerId;
       if (!resolvedCustomerId) {
-        if (!quickCustName.trim() || !quickCustPhone.trim()) {
-          onNotify('اختر عميلاً حالياً أو أدخل اسم العميل ورقم التواصل.', 'error');
+        if (!quickCustPhone.trim()) {
+          onNotify('اختر عميلاً حالياً أو أدخل رقم التواصل.', 'error');
           return;
         }
         const created = await dafterRepo.createCustomer({
-          name: quickCustName,
-          phone: quickCustPhone,
+          name: quickCustName.trim() || quickCustPhone.trim(),
+          phone: quickCustPhone.trim(),
         });
         resolvedCustomerId = created.id;
       }

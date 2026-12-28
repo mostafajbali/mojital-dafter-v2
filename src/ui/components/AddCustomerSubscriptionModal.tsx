@@ -81,12 +81,13 @@ export function AddCustomerSubscriptionModal({
     try {
       let customerId = existingCustomerId;
       if (customerMode === 'new') {
-        if (!name.trim() || !phone.trim()) {
-          onNotify('يرجى إدخال اسم العميل ورقم التواصل.', 'error');
+        if (!phone.trim()) {
+          onNotify('يرجى إدخال رقم التواصل (واتساب).', 'error');
           return;
         }
+        const resolvedName = name.trim() || phone.trim();
         const created = await dafterRepo.createCustomer({
-          name: name.trim(),
+          name: resolvedName,
           phone: phone.trim(),
           notes: notes.trim(),
         });
@@ -219,15 +220,6 @@ export function AddCustomerSubscriptionModal({
         ) : (
           <>
             <div className="form-field">
-              <label>اسم العميل *</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                placeholder="مثال: أحمد محمد"
-              />
-            </div>
-            <div className="form-field">
               <label>رقم التواصل (واتساب) *</label>
               <input
                 className="ltr"
@@ -235,6 +227,14 @@ export function AddCustomerSubscriptionModal({
                 onChange={(e) => setPhone(e.target.value)}
                 required
                 placeholder="+972 59-xxxxxxx"
+              />
+            </div>
+            <div className="form-field">
+              <label>اسم العميل (اختياري)</label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="اتركه فارغاً ليُحفظ برقم الهاتف"
               />
             </div>
             {duplicates.length > 0 ? (
