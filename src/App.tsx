@@ -11,7 +11,6 @@ import {
   Search,
   Bell,
   Menu,
-  Plus,
   Wifi,
   WifiOff,
   RefreshCw,
@@ -420,18 +419,6 @@ export function App() {
               <Bell size={17} />
               {unreadCount > 0 ? <span className="notif-dot">{unreadCount}</span> : null}
             </button>
-
-            <button
-              type="button"
-              className="btn btn-primary desktop-quick-sale"
-              onClick={() => {
-                setPreselectedAcc(null);
-                setRoute('sales');
-                setQuickSaleModal(true);
-              }}
-            >
-              <Plus size={15} /> بيع سريع
-            </button>
           </div>
         </header>
 
@@ -512,16 +499,8 @@ export function App() {
         <button type="button" className={route === 'accounts' ? 'active' : ''} onClick={() => navigate('accounts')}>
           <KeyRound size={18} /> الحسابات
         </button>
-        <button
-          type="button"
-          className={route === 'sales' ? 'active' : ''}
-          onClick={() => {
-            setPreselectedAcc(null);
-            setRoute('sales');
-            setQuickSaleModal(true);
-          }}
-        >
-          <Plus size={18} /> بيع سريع
+        <button type="button" className={route === 'customers' ? 'active' : ''} onClick={() => navigate('customers')}>
+          <Users size={18} /> العملاء
         </button>
         <button type="button" className={route === 'finance' ? 'active' : ''} onClick={() => navigate('finance')}>
           <Wallet size={18} /> المالية
