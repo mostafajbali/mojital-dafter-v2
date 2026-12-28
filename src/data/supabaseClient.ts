@@ -102,10 +102,16 @@ export function createSupabaseSyncAdapter(client: SupabaseClient): RemoteSyncAda
         if (op.entity_type === 'notification' && typeof op.payload.dedupe_key === 'string') {
           const { data: dupNotif } = await client
             .from('notifications')
-            .select('id')
+            .select('id, is_read')
             .eq('dedupe_key', op.payload.dedupe_key)
             .maybeSingle();
           if (dupNotif && dupNotif.id !== op.entity_id) {
+            if (op.payload.is_read === true && !dupNotif.is_read) {
+              await client
+                .from('notifications')
+                .update({ is_read: true })
+                .eq('id', dupNotif.id);
+            }
             return { status: 'duplicate' };
           }
         }

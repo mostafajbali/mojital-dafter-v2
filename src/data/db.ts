@@ -163,6 +163,23 @@ export async function createDafterDb(dbName = 'mojital_dafter_v1'): Promise<Daft
         api.getAll<ActivityLog>('activityLogs'),
       ]);
 
+      // Deduplicate notifications by dedupe_key (preserving read state) & sort strictly newest-first
+      const notifByKey = new Map<string, AppNotification>();
+      for (const n of notifications) {
+        const key = n.dedupe_key || n.id;
+        const prev = notifByKey.get(key);
+        if (!prev) {
+          notifByKey.set(key, n);
+        } else {
+          const isRead = prev.is_read || n.is_read;
+          const newer = n.created_at > prev.created_at ? n : prev;
+          notifByKey.set(key, { ...newer, is_read: isRead });
+        }
+      }
+      const sortedNotifications = Array.from(notifByKey.values()).sort((a, b) =>
+        b.created_at.localeCompare(a.created_at)
+      );
+
       return {
         suppliers,
         customers,
@@ -173,7 +190,7 @@ export async function createDafterDb(dbName = 'mojital_dafter_v1'): Promise<Daft
         payments,
         expenses,
         invoices,
-        notifications,
+        notifications: sortedNotifications,
         activityLogs: activityLogs.sort((a, b) => b.created_at.localeCompare(a.created_at)),
       };
     },

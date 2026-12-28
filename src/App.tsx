@@ -593,9 +593,18 @@ export function App() {
                     style={{
                       padding: 12,
                       borderRadius: 10,
-                      border: '1px solid var(--border-color)',
-                      background: n.is_read ? 'var(--bg-card)' : 'var(--accent-soft)',
+                      border: n.is_read
+                        ? '1px solid var(--border-color)'
+                        : '1px solid rgba(224, 168, 46, 0.55)',
+                      borderInlineStart: n.is_read
+                        ? '4px solid var(--border-strong)'
+                        : '4px solid var(--gold-main)',
+                      background: n.is_read
+                        ? 'var(--bg-card)'
+                        : 'rgba(224, 168, 46, 0.14)',
+                      opacity: n.is_read ? 0.65 : 1,
                       cursor: 'pointer',
+                      transition: 'opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease',
                     }}
                     onClick={async () => {
                       await dafterRepo.markNotificationRead(n.id);
@@ -614,8 +623,16 @@ export function App() {
                       }
                     }}
                   >
-                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{n.title}</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>{n.body}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ fontWeight: n.is_read ? 500 : 700, fontSize: 13.5 }}>{n.title}</div>
+                      <span className={`badge ${n.is_read ? 'badge-neutral' : 'badge-warn'}`} style={{ flexShrink: 0 }}>
+                        {n.is_read ? 'تمت القراءة ✓' : 'جديد'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>{n.body}</div>
+                    <div className="num" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
+                      {n.created_at.slice(0, 16).replace('T', ' ')}
+                    </div>
                   </div>
                 ))
               )}
