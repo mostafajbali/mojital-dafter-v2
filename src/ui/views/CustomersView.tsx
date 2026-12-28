@@ -150,12 +150,26 @@ export function CustomersView({
                 <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
                   {snapshot.sales
                     .filter((s) => s.customer_id === liveSelected.id)
-                    .map((s) => (
-                      <li key={s.id}>
-                        {s.service_name} — <span className="num">{formatCurrency(s.sale_price, s.currency)}</span> ({s.sale_date})
-                        {s.delivery_details ? ` • ${s.delivery_details}` : ''}
-                      </li>
-                    ))}
+                    .map((s) => {
+                      const acc = s.account_id ? snapshot.accounts.find((a) => a.id === s.account_id) : undefined;
+                      const sup = acc?.supplier_id
+                        ? snapshot.suppliers.find((sp) => sp.id === acc.supplier_id)
+                        : undefined;
+                      return (
+                        <li key={s.id} style={{ marginBottom: 6 }}>
+                          <strong>{s.service_name}</strong> — <span className="num">{formatCurrency(s.sale_price, s.currency)}</span> ({s.sale_date})
+                          {sup ? ` • مصدر الشراء: ${sup.platform_name}` : ''}
+                          {acc?.login_email ? (
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                              إيميل الاشتراك: <span className="ltr">{acc.login_email}</span>
+                            </div>
+                          ) : null}
+                          {s.delivery_details ? (
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{s.delivery_details}</div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
                 </ul>
               )}
             </div>

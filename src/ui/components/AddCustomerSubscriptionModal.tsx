@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calculator, Calendar, UserPlus, Wallet } from 'lucide-react';
+import { Calculator, Calendar, Eye, EyeOff, KeyRound, Link2, Lock, Store, UserPlus, Wallet } from 'lucide-react';
 import type { AccountKind, Currency, PaymentMethod, StoreSnapshot } from '../../domain/types';
 import { CURRENCIES, formatCurrency, getLocalTodayIso, PAYMENT_METHOD_LABELS, roundMoney } from '../../domain/finance';
 import { findDuplicateCustomers } from '../../domain/customers';
@@ -54,7 +54,17 @@ export function AddCustomerSubscriptionModal({
   const [salePrice, setSalePrice] = React.useState('');
   const [paidAmount, setPaidAmount] = React.useState('');
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>('bank_transfer');
+
+  // Optional supplier & subscription delivery credentials
+  const [supplierChoice, setSupplierChoice] = React.useState(''); // '' = none, '__new__' = new supplier, else supplier.id
+  const [newSupplierName, setNewSupplierName] = React.useState('');
+  const [loginEmail, setLoginEmail] = React.useState('');
+  const [accountPassword, setAccountPassword] = React.useState('');
+  const [showAccPwd, setShowAccPwd] = React.useState(false);
+  const [vaultPassInput, setVaultPassInput] = React.useState('');
+  const [activationLink, setActivationLink] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const vaultUnlocked = dafterRepo.isVaultUnlocked();
 
   const duplicates =
     customerMode === 'new' && (name.trim() || phone.trim())
@@ -115,10 +125,45 @@ export function AddCustomerSubscriptionModal({
           return;
         }
 
+        // Resolve optional supplier (existing or newly typed platform name)
+        let resolvedSupplierId: string | null = null;
+        if (supplierChoice === '__new__' && newSupplierName.trim()) {
+          const existingSup = snapshot.suppliers.find(
+            (s) => s.platform_name.trim().toLowerCase() === newSupplierName.trim().toLowerCase()
+          );
+          if (existingSup) {
+            resolvedSupplierId = existingSup.id;
+          } else {
+            const createdSup = await dafterRepo.createSupplier({
+              platform_name: newSupplierName.trim(),
+            });
+            resolvedSupplierId = createdSup.id;
+          }
+        } else if (supplierChoice && supplierChoice !== '__new__') {
+          resolvedSupplierId = supplierChoice;
+        }
+
+        // If user entered a subscription password while vault is locked, unlock vault inline first
+        if (accountPassword.trim() && !dafterRepo.isVaultUnlocked()) {
+          if (!vaultPassInput.trim() || vaultPassInput.trim().length < 6) {
+            onNotify('لتشفير كلمة مرور الاشتراك، أدخل عبارة مرور الخزينة (6 أحرف فأكثر) أو اترك كلمة المرور فارغة.', 'error');
+            return;
+          }
+          await dafterRepo.unlockVault(vaultPassInput.trim());
+        }
+
+        const deliveryParts = [
+          `${accountKind === 'shared' ? 'اشتراك مشترك' : 'اشتراك خاص'} (${startDate} ← ${endDate || 'مفتوح'})`,
+        ];
+        if (activationLink.trim()) {
+          deliveryParts.push(`رابط التفعيل: ${activationLink.trim()}`);
+        }
+        const combinedDelivery = deliveryParts.join(' • ');
+
         const acc = await dafterRepo.createAccount({
           platform: platform.trim(),
           product_type: productType.trim(),
-          supplier_id: null,
+          supplier_id: resolvedSupplierId,
           account_kind: accountKind,
           purchase_cost: parsedCost,
           currency,
@@ -126,6 +171,9 @@ export function AddCustomerSubscriptionModal({
           start_date: startDate,
           end_date: endDate || null,
           total_seats: 1,
+          login_email: loginEmail.trim(),
+          plaintext_password: accountPassword.trim() || undefined,
+          delivery_details: combinedDelivery,
           notes: notes.trim(),
         });
 
@@ -139,7 +187,7 @@ export function AddCustomerSubscriptionModal({
           cost_basis: parsedCost,
           currency,
           sale_date: startDate,
-          delivery_details: `${accountKind === 'shared' ? 'اشتراك مشترك' : 'اشتراك خاص'} (${startDate} ← ${endDate || 'مفتوح'})`,
+          delivery_details: combinedDelivery,
           initial_paid: parsedPaid,
           payment_method: paymentMethod,
           notes: notes.trim(),
@@ -445,6 +493,122 @@ export function AddCustomerSubscriptionModal({
                 </strong>
               </div>
             </div>
+            {/* Optional Purchase Source & Subscription Credentials */}
+            <div
+              className="form-field full"
+              style={{
+                marginTop: 4,
+                paddingTop: 12,
+                borderTop: '1px solid var(--border-color)',
+                fontWeight: 700,
+                fontSize: 13,
+                color: 'var(--gold-light)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Store size={14} /> بيانات منصة الشراء وتفاصيل الاشتراك (اختياري)
+            </div>
+
+            <div className="form-field">
+              <label>من أي منصة / مورد تم الشراء؟ (اختياري)</label>
+              <select value={supplierChoice} onChange={(e) => setSupplierChoice(e.target.value)}>
+                <option value="">-- بدون تحديد --</option>
+                {snapshot.suppliers.map((sup) => (
+                  <option key={sup.id} value={sup.id}>
+                    {sup.platform_name}
+                  </option>
+                ))}
+                <option value="__new__">+ إضافة اسم منصة / مورد جديد...</option>
+              </select>
+            </div>
+
+            {supplierChoice === '__new__' ? (
+              <div className="form-field">
+                <label>اسم منصة الشراء الجديدة</label>
+                <input
+                  value={newSupplierName}
+                  onChange={(e) => setNewSupplierName(e.target.value)}
+                  placeholder="مثال: Bytepal / Z2U / G2G..."
+                />
+              </div>
+            ) : (
+              <div className="form-field">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Link2 size={13} /> رابط التفعيل / 2FA (اختياري)
+                </label>
+                <input
+                  className="ltr"
+                  value={activationLink}
+                  onChange={(e) => setActivationLink(e.target.value)}
+                  placeholder="https://..."
+                />
+              </div>
+            )}
+
+            {supplierChoice === '__new__' ? (
+              <div className="form-field full">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Link2 size={13} /> رابط التفعيل / 2FA (اختياري)
+                </label>
+                <input
+                  className="ltr"
+                  value={activationLink}
+                  onChange={(e) => setActivationLink(e.target.value)}
+                  placeholder="https://..."
+                />
+              </div>
+            ) : null}
+
+            <div className="form-field">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <KeyRound size={13} /> إيميل الاشتراك (اختياري)
+              </label>
+              <input
+                type="email"
+                className="ltr"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="account@example.com"
+              />
+            </div>
+
+            <div className="form-field">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Lock size={13} /> كلمة مرور الاشتراك (اختياري — مشفرة)
+              </label>
+              <div className="password-input-wrap">
+                <input
+                  type={showAccPwd ? 'text' : 'password'}
+                  className="password-input"
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  placeholder="تُشفّر تلقائياً بـ AES-GCM"
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  aria-label={showAccPwd ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  onClick={() => setShowAccPwd((v) => !v)}
+                >
+                  {showAccPwd ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+
+            {accountPassword.trim() && !vaultUnlocked ? (
+              <div className="form-field full">
+                <label>عبارة مرور الخزينة (مطلوبة مرة واحدة لتشفير كلمة مرور الاشتراك بأمان)</label>
+                <input
+                  type="password"
+                  className="ltr"
+                  value={vaultPassInput}
+                  onChange={(e) => setVaultPassInput(e.target.value)}
+                  placeholder="أدخل عبارة مرور الخزينة (6 أحرف فأكثر)"
+                />
+              </div>
+            ) : null}
           </>
         ) : null}
 
