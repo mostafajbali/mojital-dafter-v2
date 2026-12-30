@@ -209,6 +209,70 @@ describe('Security, Encryption, CSV, Alerts, Duplicate Detection & Integrity', (
     expect(globalSearch(snap, 'Netflix').some((r) => r.entityType === 'account')).toBe(true);
   });
 
+  it('matches Arabic subscription synonyms (e.g. كلود -> Claude) and returns customer phone & profile link', () => {
+    const snap = emptySnapshot();
+    snap.customers.push({
+      id: 'c-claude',
+      name: 'أحمد العلي',
+      phone: '+972 59-555-1234',
+      normalized_phone: '972595551234',
+      notes: '',
+      communication_log: [],
+      after_sales_log: [],
+      version: 1,
+      created_at: '',
+      updated_at: '',
+    });
+    snap.sales.push({
+      id: 's-claude',
+      customer_id: 'c-claude',
+      account_id: null,
+      source_type: 'inventory',
+      service_name: 'Claude Pro — شهري',
+      seats_sold: 1,
+      sale_price: 80,
+      cost_basis: 50,
+      currency: 'ILS',
+      fx_rate_to_ils: null,
+      sale_date: '2026-12-20',
+      delivery_details: '',
+      status: 'active',
+      reversed_reason: '',
+      notes: '',
+      version: 1,
+      created_at: '',
+      updated_at: '',
+    });
+    snap.payments.push({
+      id: 'p-claude',
+      direction: 'incoming',
+      target_type: 'sale',
+      sale_id: 's-claude',
+      purchase_id: null,
+      customer_id: 'c-claude',
+      supplier_id: null,
+      amount: 50,
+      currency: 'ILS',
+      fx_rate_to_ils: null,
+      payment_method: 'bank_transfer',
+      payment_date: '2026-12-20',
+      idempotency_key: 'idem-p-claude',
+      notes: '',
+      version: 1,
+      created_at: '',
+      updated_at: '',
+    });
+
+    const results = globalSearch(snap, 'كلود');
+    const saleHit = results.find((r) => r.entityType === 'sale' && r.id === 's-claude');
+    expect(saleHit).toBeDefined();
+    expect(saleHit?.customerId).toBe('c-claude');
+    expect(saleHit?.customerPhone).toBe('+972 59-555-1234');
+    expect(saleHit?.title).toContain('أحمد العلي');
+    expect(saleHit?.subtitle).toContain('50.00');
+    expect(saleHit?.subtitle).toContain('30.00');
+  });
+
   it('rejects plaintext credentials in decryptSecret and verifies vault canary', async () => {
     await expect(decryptSecret('plain-unencrypted-pwd', 'Pass1234!')).rejects.toThrow();
     const canary = await createVaultCanary('OwnerSecret2026!');

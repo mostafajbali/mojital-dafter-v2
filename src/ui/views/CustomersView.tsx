@@ -2,7 +2,7 @@ import React from 'react';
 import { Plus, Trash2, MessageSquare } from 'lucide-react';
 import type { Customer, StoreSnapshot } from '../../domain/types';
 import { getCustomerFinancials } from '../../domain/customers';
-import { formatCurrency } from '../../domain/finance';
+import { formatCurrency, getSalePaymentStatus } from '../../domain/finance';
 import { dafterRepo } from '../../data/repository';
 import { ConfirmDeleteModal, CurrencyBreakdown, EmptyState, Modal } from '../components/SharedUi';
 import { AddCustomerSubscriptionModal } from '../components/AddCustomerSubscriptionModal';
@@ -126,6 +126,37 @@ export function CustomersView({
               <div><strong>رقم التواصل:</strong> <span className="ltr">{liveSelected.phone}</span></div>
               <div><strong>الملاحظات:</strong> {liveSelected.notes || '—'}</div>
             </div>
+            {(() => {
+              const fin = getCustomerFinancials(liveSelected.id, snapshot.sales, snapshot.payments);
+              return (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    border: '1px solid rgba(224, 168, 46, 0.3)',
+                    background: 'rgba(224, 168, 46, 0.08)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                    gap: 10,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>إجمالي الاشتراكات</div>
+                    <strong><CurrencyBreakdown map={fin.totalPurchased} /></strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>إجمالي ما دفعه</div>
+                    <strong style={{ color: 'var(--success)' }}><CurrencyBreakdown map={fin.totalPaid} /></strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>المتبقي عليه</div>
+                    <strong style={{ color: fin.hasDebt ? 'var(--danger)' : 'var(--success)' }}>
+                      <CurrencyBreakdown map={fin.totalDebt} />
+                    </strong>
+                  </div>
+                </div>
+              );
+            })()}
             {liveSelected.normalized_phone ? (
               <div>
                 <a
@@ -155,10 +186,22 @@ export function CustomersView({
                       const sup = acc?.supplier_id
                         ? snapshot.suppliers.find((sp) => sp.id === acc.supplier_id)
                         : undefined;
+                      const pay = getSalePaymentStatus(s, snapshot.payments);
                       return (
-                        <li key={s.id} style={{ marginBottom: 6 }}>
-                          <strong>{s.service_name}</strong> — <span className="num">{formatCurrency(s.sale_price, s.currency)}</span> ({s.sale_date})
-                          {sup ? ` • مصدر الشراء: ${sup.platform_name}` : ''}
+                        <li key={s.id} style={{ marginBottom: 8 }}>
+                          <strong>{s.service_name}</strong> — السعر: <span className="num">{formatCurrency(s.sale_price, s.currency)}</span> ({s.sale_date}
+                          {acc?.end_date ? ` ← ينتهي ${acc.end_date}` : ''})
+                          <div style={{ fontSize: 12, marginTop: 2 }}>
+                            <span style={{ color: 'var(--success)' }}>دفع: {formatCurrency(pay.paid, s.currency)}</span>
+                            {pay.remaining > 0 ? (
+                              <span style={{ color: 'var(--danger)', marginInlineStart: 8 }}>
+                                • متبقي: {formatCurrency(pay.remaining, s.currency)}
+                              </span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)', marginInlineStart: 8 }}>• مسدد بالكامل</span>
+                            )}
+                            {sup ? ` • مصدر الشراء: ${sup.platform_name}` : ''}
+                          </div>
                           {acc?.login_email ? (
                             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                               إيميل الاشتراك: <span className="ltr">{acc.login_email}</span>

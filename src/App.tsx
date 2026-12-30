@@ -392,13 +392,25 @@ export function App() {
                       key={`${item.entityType}-${item.id}`}
                       type="button"
                       className="search-result"
-                      onClick={() => navigate(item.route)}
+                      onClick={() => {
+                        if (item.customerId) {
+                          setSelectedCustomerId(item.customerId);
+                          navigate('customers');
+                        } else {
+                          navigate(item.route);
+                        }
+                      }}
                     >
-                      <div>
-                        <div style={{ fontWeight: 600 }}>{item.title}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{item.subtitle}</div>
+                      <div style={{ textAlign: 'right', minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 13.5 }}>{item.title}</div>
+                        {item.customerPhone ? (
+                          <div className="ltr" style={{ fontSize: 12, color: 'var(--gold-light)', marginTop: 2 }}>
+                            {item.customerPhone}
+                          </div>
+                        ) : null}
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{item.subtitle}</div>
                       </div>
-                      <span className="badge badge-neutral">{item.badge}</span>
+                      <span className="badge badge-neutral" style={{ flexShrink: 0 }}>{item.badge}</span>
                     </button>
                   ))
                 )}
