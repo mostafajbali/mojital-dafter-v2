@@ -9,6 +9,7 @@ export type PaymentMethod =
   | 'e_wallet'
   | 'bank_transfer'
   | 'binance_usdt'
+  | 'jawwal_pay'
   | 'other';
 
 export type AccountKind = 'personal' | 'shared';
@@ -23,11 +24,29 @@ export type AccountStatus =
 
 export type SaleSourceType = 'inventory' | 'on_demand_purchase';
 export type SaleDepartment = 'subscriptions' | 'media' | 'marketing' | 'software';
+export type ActivationType = 'personal_email' | 'ready_email';
+export type DurationType = 'monthly' | 'multi_month' | 'yearly';
 export type MediaStage = 'planning' | 'filmed' | 'editing' | 'delivered';
 export type MarketingStage = 'setup' | 'active' | 'paused' | 'completed';
 export type SoftwareStage = 'analysis' | 'development' | 'testing' | 'delivered' | 'maintenance';
 
 export interface SaleDepartmentMeta {
+  // Subscriptions (Unified)
+  activation_type?: ActivationType;
+  duration_type?: DurationType;
+  duration_months?: number;
+  platform_source?: string;
+  seller_name?: string;
+  order_number?: string;
+  login_email?: string;
+  login_password?: string;
+  two_factor_key?: string;
+  activation_link?: string;
+  warranty?: string;
+  cost_currency?: Currency;
+  cost_original?: number;
+  cost_fx_rate?: number;
+  payment_method?: PaymentMethod;
   // Media (Photography & Editing)
   project_type?: string;
   media_stage?: MediaStage;

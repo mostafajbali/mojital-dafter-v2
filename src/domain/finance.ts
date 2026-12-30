@@ -225,13 +225,20 @@ export function calculateFinancialSummary(input: FinancialInput): FinancialSumma
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   bank_transfer: 'تحويل بنكي',
   e_wallet: 'محفظة إلكترونية',
+  jawwal_pay: 'جوال باي',
   binance_usdt: 'Binance / USDT',
   other: 'طريقة أخرى',
 };
 
 export function normalizePaymentMethod(method: string): Exclude<PaymentMethod, 'cash'> {
   if (method === 'cash') return 'bank_transfer';
-  if (method === 'e_wallet' || method === 'bank_transfer' || method === 'binance_usdt' || method === 'other') {
+  if (
+    method === 'e_wallet' ||
+    method === 'bank_transfer' ||
+    method === 'jawwal_pay' ||
+    method === 'binance_usdt' ||
+    method === 'other'
+  ) {
     return method;
   }
   return 'bank_transfer';
@@ -249,6 +256,7 @@ export function calculateWalletBalances(
   const wallets: Record<Exclude<PaymentMethod, 'cash'>, CurrencyMap> = {
     bank_transfer: emptyCurrencyMap(),
     e_wallet: emptyCurrencyMap(),
+    jawwal_pay: emptyCurrencyMap(),
     binance_usdt: emptyCurrencyMap(),
     other: emptyCurrencyMap(),
   };

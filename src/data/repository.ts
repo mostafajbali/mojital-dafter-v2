@@ -473,16 +473,16 @@ export class DafterRepository {
   }
 
   // ---- Customers ----
-  async createCustomer(input: { name: string; phone: string; notes?: string }): Promise<Customer> {
-    if (!input.name.trim() || !input.phone.trim()) {
-      throw new Error('يرجى إدخال اسم العميل ورقم التواصل.');
-    }
+  async createCustomer(input: { name?: string; phone?: string; notes?: string }): Promise<Customer> {
+    const rawName = (input.name ?? '').trim();
+    const rawPhone = (input.phone ?? '').trim();
+    const resolvedName = rawName || rawPhone || 'عميل جديد';
     const now = nowIso();
     const customer: Customer = {
       id: crypto.randomUUID(),
-      name: input.name.trim(),
-      phone: input.phone.trim(),
-      normalized_phone: normalizePhone(input.phone),
+      name: resolvedName,
+      phone: rawPhone,
+      normalized_phone: normalizePhone(rawPhone),
       notes: (input.notes ?? '').trim(),
       communication_log: [],
       after_sales_log: [],

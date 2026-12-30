@@ -187,8 +187,11 @@ export function CustomersView({
                         ? snapshot.suppliers.find((sp) => sp.id === acc.supplier_id)
                         : undefined;
                       const pay = getSalePaymentStatus(s, snapshot.payments);
+                      const meta = s.meta;
+                      const emailVal = meta?.login_email || acc?.login_email;
+                      const platformLabel = meta?.platform_source || sup?.platform_name;
                       return (
-                        <li key={s.id} style={{ marginBottom: 8 }}>
+                        <li key={s.id} style={{ marginBottom: 10 }}>
                           <strong>{s.service_name}</strong> — السعر: <span className="num">{formatCurrency(s.sale_price, s.currency)}</span> ({s.sale_date}
                           {acc?.end_date ? ` ← ينتهي ${acc.end_date}` : ''})
                           <div style={{ fontSize: 12, marginTop: 2 }}>
@@ -200,11 +203,24 @@ export function CustomersView({
                             ) : (
                               <span style={{ color: 'var(--text-muted)', marginInlineStart: 8 }}>• مسدد بالكامل</span>
                             )}
-                            {sup ? ` • مصدر الشراء: ${sup.platform_name}` : ''}
+                            {platformLabel ? ` • المنصة: ${platformLabel}` : ''}
+                            {meta?.seller_name ? ` (${meta.seller_name})` : ''}
+                            {meta?.order_number ? ` • طلب #${meta.order_number}` : ''}
+                            {meta?.warranty ? ` • ${meta.warranty}` : ''}
                           </div>
-                          {acc?.login_email ? (
+                          {emailVal ? (
                             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                              إيميل الاشتراك: <span className="ltr">{acc.login_email}</span>
+                              الإيميل: <span className="ltr">{emailVal}</span>
+                              {meta?.login_password ? (
+                                <span style={{ marginInlineStart: 10 }}>
+                                  • كلمة السر: <span className="ltr">{meta.login_password}</span>
+                                </span>
+                              ) : null}
+                              {meta?.two_factor_key ? (
+                                <span style={{ marginInlineStart: 10 }}>
+                                  • 2FA: <span className="ltr">{meta.two_factor_key}</span>
+                                </span>
+                              ) : null}
                             </div>
                           ) : null}
                           {s.delivery_details ? (

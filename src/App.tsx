@@ -537,7 +537,7 @@ export function App() {
           <LayoutDashboard size={18} /> الرئيسية
         </button>
         <button type="button" className={route === 'accounts' ? 'active' : ''} onClick={() => navigate('accounts')}>
-          <KeyRound size={18} /> الحسابات
+          <KeyRound size={18} /> الاشتراكات
         </button>
         <button type="button" className={route === 'customers' ? 'active' : ''} onClick={() => navigate('customers')}>
           <Users size={18} /> العملاء
