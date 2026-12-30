@@ -167,7 +167,7 @@ export class DafterRepository {
             void client.removeChannel(rtChannel);
             rtChannel = null;
           }
-          this.lockVault();
+          void this.clearLocalDataOnSignOut();
         }
       });
     }
@@ -217,6 +217,14 @@ export class DafterRepository {
   lockVault(): void {
     this.vaultPassphrase = null;
     this.notifyChange();
+  }
+
+  /** Wipes all cached IndexedDB domain & sync data on sign-out so no residual data stays on the browser */
+  async clearLocalDataOnSignOut(): Promise<void> {
+    this.vaultPassphrase = null;
+    await this.db.clearAllDomainStores();
+    await this.db.clearSyncState();
+    this.broadcastLocalChange();
   }
 
   /** Backward-compatible synchronous helper for tests/callers */

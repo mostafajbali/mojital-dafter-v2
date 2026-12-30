@@ -225,8 +225,8 @@ export function SettingsAndAuditView({
                     type="button"
                     className="btn btn-sm btn-danger-outline"
                     onClick={async () => {
+                      await dafterRepo.clearLocalDataOnSignOut();
                       await getSupabaseClient()?.auth.signOut();
-                      dafterRepo.lockVault();
                       setSignedInEmail(null);
                     }}
                   >

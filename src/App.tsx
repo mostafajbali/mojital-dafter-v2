@@ -83,7 +83,6 @@ export function App() {
   const [ready, setReady] = React.useState(false);
   const [authChecked, setAuthChecked] = React.useState(false);
   const [isAuthenticated, setIsAuthenticated] = React.useState(false);
-  const [offlineBypass, setOfflineBypass] = React.useState(false);
   const [theme, setTheme] = React.useState<ThemeKey>(loadInitialTheme);
   const [route, setRoute] = React.useState<RouteKey>('dashboard');
   const [snapshot, setSnapshot] = React.useState<StoreSnapshot>(EMPTY_SNAPSHOT);
@@ -137,13 +136,13 @@ export function App() {
       if (client) {
         const { data } = await client.auth.getSession();
         setIsAuthenticated(Boolean(data.session));
-        const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+        const { data: sub } = client.auth.onAuthStateChange((event, session) => {
           setIsAuthenticated(Boolean(session));
-          if (session) setOfflineBypass(false);
+          if (!session && event === 'SIGNED_OUT') {
+            setSnapshot(EMPTY_SNAPSHOT);
+          }
         });
         unsubAuth = sub.subscription;
-      } else {
-        setOfflineBypass(true);
       }
       setAuthChecked(true);
       await refreshData();
@@ -247,14 +246,14 @@ export function App() {
     return <SplashScreen />;
   }
 
-  if (isSupabaseConfigured() && !isAuthenticated && !offlineBypass) {
+  if (isSupabaseConfigured() && !isAuthenticated) {
     return (
       <LoginScreen
         onAuthenticated={() => {
           setIsAuthenticated(true);
           void dafterRepo.syncNow();
         }}
-        onContinueOffline={() => setOfflineBypass(true)}
+        onContinueOffline={() => undefined}
       />
     );
   }

@@ -40,6 +40,17 @@ export function LoginScreen({
           : authErr?.message || 'تعذر تسجيل الدخول.');
         return;
       }
+      // Verify the signed-in user is registered in public.app_owners (strict single-owner check)
+      const { data: ownerRow } = await client
+        .from('app_owners')
+        .select('user_id')
+        .eq('user_id', data.user.id)
+        .maybeSingle();
+      if (!ownerRow) {
+        await client.auth.signOut();
+        setError('هذا الحساب غير مصرح له بالدخول إلى نظام MOJITAL DAFTER.');
+        return;
+      }
       onAuthenticated(data.user.email ?? email.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر الاتصال بخدمة المصادقة.');
@@ -120,16 +131,22 @@ export function LoginScreen({
           </button>
         </form>
 
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{ width: '100%' }}
-            onClick={onContinueOffline}
-          >
-            <WifiOff size={14} /> الدخول بالوضع المحلي (Offline / بدون سحابة)
-          </button>
-        </div>
+        {!cloudReady ? (
+          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ width: '100%' }}
+              onClick={onContinueOffline}
+            >
+              <WifiOff size={14} /> الدخول بالوضع المحلي (Offline / بدون سحابة)
+            </button>
+          </div>
+        ) : (
+          <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+            نظام خاص محمي بالكامل — الدخول مقتصر على حساب المالك المصرح به فقط.
+          </div>
+        )}
       </motion.div>
     </div>
   );
